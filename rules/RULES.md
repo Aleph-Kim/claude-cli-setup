@@ -158,3 +158,7 @@ Use Claude's `AskUserQuestion` or Codex's `request_user_input` for interactive q
 ## 14. Artifact Page Style
 
 Before writing a new untyped HTML page for Claude's Artifact tool, load the `artifact-style` skill, write the page as JSON and publish only what its `build.py` generates; never hand-write or hand-edit the page HTML. When no component fits, add one to the library as the skill describes instead of writing custom markup. The user chose this look from earlier pages, so it takes precedence over the default per-subject design guidance. The skill lists when it does not apply.
+
+## 15. Deletions Must Name Their Target
+
+Write every `rm` target as a full absolute path with no `cd` before it in the same command and no variable in the path (e.g. `rm -f /private/tmp/.../scratchpad/sheet/*`, not `cd $SP && rm -f sheet/*`). Claude Code's safety check cannot resolve relative or variable targets after a directory change and stops for approval even in auto mode, which blocks unattended sessions. When a folder only needs to be empty, make a new folder instead of deleting.
