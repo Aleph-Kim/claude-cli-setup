@@ -239,10 +239,30 @@ def b_copy(b, p, ctx):
     return f'<div class="copy-list">{"".join(out)}</div>'
 
 
+# 소리 파일은 data URI로 넣어 로컬과 아티팩트 모두 페이지 안에서 재생
+def b_audio(b, p, ctx):
+    keys(b, p, ["items"])
+    out = []
+    for i, it in enumerate(items(b.get("items"), p + ".items", 1, 12)):
+        q = f"{p}.items[{i}]"
+        it = keys(it, q, ["label", "src"], ["note"])
+        f = ctx["base"] / str(it.get("src"))
+        player = ""
+        if f.suffix.lower() != ".mp3" or not f.is_file():
+            fail(q + ".src", "페이지 JSON 옆의 mp3 파일이어야 함")
+        elif f.stat().st_size > 600_000:
+            fail(q + ".src", "600KB 이하로 줄여야 함 (96kbps 모노 권장)")
+        else:
+            player = f'<audio controls preload="none" src="data:audio/mpeg;base64,{base64.b64encode(f.read_bytes()).decode()}"></audio>'
+        note = f'<small>{text(it["note"], q + ".note", 80)}</small>' if "note" in it else ""
+        out.append(f'<div class="audio-item"><b>{text(it.get("label"), q + ".label", 40)}</b>{note}{player}</div>')
+    return f'<div class="audio-list">{"".join(out)}</div>'
+
+
 BLOCKS = {
     "answer": b_answer, "text": b_text, "note": b_note, "points": b_points, "box": b_box, "details": b_details,
     "nums": b_nums, "steps": b_steps, "formula": b_formula, "table": b_table, "rank": b_rank,
-    "code": b_code, "checklist": b_checklist, "copy": b_copy, "meter": b_meter,
+    "code": b_code, "checklist": b_checklist, "copy": b_copy, "meter": b_meter, "audio": b_audio,
 }
 
 

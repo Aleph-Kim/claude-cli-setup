@@ -149,3 +149,9 @@ dl.info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 footer{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
 footer a{color:inherit}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+/* 소리 */
+.audio-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.audio-item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.audio-item small{color:var(--muted);font-size:13px;line-height:1.5}
+.audio-item audio{width:100%;height:36px}

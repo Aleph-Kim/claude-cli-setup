@@ -135,11 +135,32 @@ dl.info{margin:0;display:grid;grid-template-columns:64px 1fr;gap:7px 10px;font-s
 dl.info dt{color:var(--muted);font-size:13px}
 dl.info dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .card-links{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.pick{margin-left:auto;display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.pick input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.pick input:checked + span{color:var(--accent)}
+.picked{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.picked>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.picked small{color:var(--muted);font-size:13px}
+.picked small b{font-variant-numeric:tabular-nums;color:var(--fg)}
+.picked q{quotes:none;font-weight:500;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
 .empty{color:var(--muted);padding:20px 0}
+.ev-list{display:flex;flex-direction:column;gap:10px}
+.ev-item{margin:0;background:var(--bg);border-radius:10px;padding:10px;display:grid;gap:10px;min-width:0}
+.ev-item.has-img{grid-template-columns:minmax(0,120px) 1fr;align-items:start}
+.ev-item img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
+.ev-item figcaption{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.6;min-width:0}
+.ev-item figcaption small{color:var(--muted);font-size:13px}
+.ev-src{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
 
 footer{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
 footer a{color:inherit}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+/* 소리 */
+.audio-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.audio-item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.audio-item small{color:var(--muted);font-size:13px;line-height:1.5}
+.audio-item audio{width:100%;height:36px}
 </style>
 
 <div class="wrap wide">
@@ -153,9 +174,11 @@ footer a{color:inherit}
 
 <div class="summary"><div class="sum"><b>3</b><span>전체 항목</span></div><div class="sum"><b>1</b><span>새 항목</span></div></div>
 
+<div class="picked"><div><small>체크한 항목 <b id="pick-n">0</b>개</small><q id="pick-out">아직 없어요</q></div><button class="copy-btn" type="button">복사</button></div>
+
 <div class="bar" role="search"><input id="q" type="search" placeholder="이름이나 쓰임으로 찾기 (예: 자막)" aria-label="찾기"></div>
 
-<div class="group"><div class="group-title"><h2>만들기</h2><small>2개</small></div><div class="cards"><article class="card"><div class="card-top"><span class="card-name">sample-tool</span><span class="b new">NEW</span><span class="b accent">직접 만듦</span><span class="b ok">상업 가능</span></div><p class="card-one">한 줄 설명. 언제 쓰는지 쉽게</p><dl class="info"><dt>언제</dt><dd>이럴 때 써요</dd><dt>사용법</dt><dd><code>/sample-tool 주제</code></dd></dl><div class="card-links"><a href="https://claude.ai" target="_blank" rel="noopener">받는 곳</a></div></article><article class="card"><div class="card-top"><span class="card-name">other-tool</span><span class="b line">외부</span><span class="b warn">조건부</span></div><p class="card-one">한 줄 설명</p></article></div></div><div class="group"><div class="group-title"><h2>검수</h2><small>1개</small></div><div class="cards"><article class="card"><div class="card-top"><span class="card-name">check-tool</span></div><p class="card-one">한 줄 설명</p></article></div></div>
+<div class="group"><div class="group-title"><h2>만들기</h2><small>2개</small></div><div class="cards"><article class="card"><div class="card-top"><span class="card-name">sample-tool</span><span class="b new">NEW</span><span class="b accent">직접 만듦</span><span class="b ok">상업 가능</span></div><p class="card-one">한 줄 설명. 언제 쓰는지 쉽게</p><dl class="info"><dt>언제</dt><dd>이럴 때 써요</dd><dt>사용법</dt><dd><code>/sample-tool 주제</code></dd></dl><div class="card-links"><a href="https://claude.ai" target="_blank" rel="noopener">받는 곳</a></div><details class="ev"><summary>근거 자료 1개</summary><div class="ev-list"><figure class="ev-item"><figcaption><b>근거 글 제목</b> <small>2026-11-25</small><p>근거 내용을 짧게 요약하거나 인용</p><small class="ev-src">https://example.com/post</small></figcaption></figure></div></details></article><article class="card"><div class="card-top"><span class="card-name">other-tool</span><span class="b line">외부</span><span class="b warn">조건부</span><label class="pick" for="p1"><input type="checkbox" id="p1" data-name="other-tool"><span>고르기</span></label></div><p class="card-one">한 줄 설명</p></article></div></div><div class="group"><div class="group-title"><h2>검수</h2><small>1개</small></div><div class="cards"><article class="card"><div class="card-top"><span class="card-name">check-tool</span><label class="pick" for="p2"><input type="checkbox" id="p2" data-name="check-tool"><span>고르기</span></label></div><p class="card-one">한 줄 설명</p></article></div></div>
 
 <p class="empty" id="empty" hidden>찾는 항목이 없어요. 검색어를 바꿔 보세요.</p>
 
@@ -164,6 +187,26 @@ footer a{color:inherit}
 </div>
 
 <script>
+document.querySelectorAll('.copy-btn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var q=btn.parentElement.querySelector('q');
+    function done(){btn.textContent='복사됨';setTimeout(function(){btn.textContent='복사'},1500)}
+    function pick(){var r=document.createRange();r.selectNodeContents(q);var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='선택됨'}
+    try{navigator.clipboard.writeText(q.textContent).then(done,pick)}catch(e){pick()}
+  });
+});
+(function(){
+  var boxes=document.querySelectorAll('.pick input'), out=document.getElementById('pick-out'), n=document.getElementById('pick-n');
+  function show(){
+    var names=[]; boxes.forEach(function(el){ if(el.checked) names.push(el.dataset.name); });
+    n.textContent=names.length; out.textContent=names.length?names.join(', '):'아직 없어요';
+  }
+  boxes.forEach(function(el){
+    try{ if(localStorage.getItem('pick-'+document.title+'-'+el.id)==='1') el.checked=true; }catch(e){}
+    el.addEventListener('change',function(){ try{ localStorage.setItem('pick-'+document.title+'-'+el.id, el.checked?'1':'0'); }catch(e){} show(); });
+  });
+  show();
+})();
 (function(){
   var q=document.getElementById('q'), empty=document.getElementById('empty');
   q.addEventListener('input',function(){
