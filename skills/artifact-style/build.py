@@ -395,20 +395,57 @@ def card(c, p, ctx):
 
 
 def catalog(page, ctx):
-    keys(page, "page", ["layout", "audience", "title", "h1", "summary", "groups", "footer"], ["eyebrow", "lead", "search", "intro", "picked"])
+    keys(page, "page", ["layout", "audience", "title", "h1", "summary", "groups", "footer"], ["eyebrow", "lead", "search", "intro", "picked", "filters"])
     ctx["scripts"].add("search")
+    # 카드에 실제로 붙은 배지 글자로만 거를 수 있음. 없는 글자를 고르면 늘 빈 결과라 빌드에서 막음
+    all_cards = [c for grp in page.get("groups") or [] if isinstance(grp, dict)
+                 for c in grp.get("cards") or [] if isinstance(c, dict)]
+    tones, counts = {}, {}
+    for c in all_cards:
+        for bd in {bd.get("text"): bd for bd in c.get("badges") or [] if isinstance(bd, dict)}.values():
+            tones.setdefault(bd.get("text"), bd.get("tone"))
+            counts[bd.get("text")] = counts.get(bd.get("text"), 0) + 1
+    filters = ""
+    flts = items(page.get("filters", []), "filters", 0, 3)
+    for f, flt in enumerate(flts):
+        q = f"filters[{f}]"
+        flt = keys(flt, q, ["label", "options"])
+        label = text(flt.get("label"), q + ".label", 8)
+        opts = f'<li role="option" id="so-{f}-0" data-v="" aria-selected="true">전체<span class="cnt">{len(all_cards)}</span></li>'
+        for i, o in enumerate(items(flt.get("options"), q + ".options", 1, 8)):
+            if o not in tones:
+                fail(f"{q}.options[{i}]", "카드 badges에 같은 text가 있어야 함")
+                continue
+            v = text(o, f"{q}.options[{i}]", 16)
+            opts += (f'<li role="option" id="so-{f}-{i + 1}" data-v="{html.escape(plain(o))}" aria-selected="false">'
+                     f'<span class="b {tones[o]}">{v}</span><span class="cnt">{counts[o]}</span></li>')
+        # 영상 도구함과 같은 모양의 고르기 상자, 오른쪽 끝 상자는 목록을 왼쪽으로 펼쳐 화면 밖으로 안 나감
+        filters += (f'<div class="sel"><button type="button" class="sel-btn" id="sb-{f}" aria-haspopup="listbox" aria-expanded="false">'
+                    f'<span class="sel-k">{label}</span><span class="sel-v">전체</span></button>'
+                    f'<ul class="sel-list" role="listbox" tabindex="-1" aria-labelledby="sb-{f}" hidden>{opts}</ul></div>')
+    if filters:
+        ctx["scripts"].add("filter")
     sums = ""
     for i, it in enumerate(items(page.get("summary"), "summary", 2, 4)):
         q = f"summary[{i}]"
         it = keys(it, q, ["value", "label"])
         sums += f'<div class="sum"><b>{text(it.get("value"), q + ".value", 12)}</b><span>{text(it.get("label"), q + ".label", 20)}</span></div>'
     groups = ""
+    remote = ""
     for g, grp in enumerate(items(page.get("groups"), "groups", 1, 20)):
         q = f"groups[{g}]"
         grp = keys(grp, q, ["title", "cards"])
         cards = items(grp.get("cards"), q + ".cards", 1, 60)
         inner = "".join(card(c, f"{q}.cards[{i}]", ctx) for i, c in enumerate(cards))
-        groups += f'<div class="group"><div class="group-title"><h2>{text(grp.get("title"), q + ".title", 20)}</h2><small>{len(cards)}개</small></div><div class="cards">{inner}</div></div>'
+        title = text(grp.get("title"), q + ".title", 20)
+        groups += f'<div class="group" id="grp-{g + 1}"><div class="group-title"><h2>{title}</h2><small>{len(cards)}개</small></div><div class="cards">{inner}</div></div>'
+        remote += f'<a href="#grp-{g + 1}">{title} <small>{len(cards)}</small></a>'
+    # 묶음이 둘 이상이면 검색창 아래 고정된 바로가기 줄로 묶음 사이를 이동
+    if isinstance(page.get("groups"), list) and len(page["groups"]) > 1:
+        ctx["scripts"].add("remote")
+        remote = f'<nav class="remote" aria-label="묶음 바로가기">{remote}</nav>'
+    else:
+        remote = ""
     eyebrow = f'<span class="eyebrow">{text(page["eyebrow"], "eyebrow", 50)}</span>' if "eyebrow" in page else ""
     lead = f'<p class="muted">{text(page["lead"], "lead", 80)}</p>' if "lead" in page else ""
     if "intro" in ctx:
@@ -435,7 +472,7 @@ def catalog(page, ctx):
 
 {picked}
 
-<div class="bar" role="search"><input id="q" type="search" placeholder="{search}" aria-label="찾기"></div>
+<div class="bar" role="search"><div class="bar-row"><input id="q" type="search" placeholder="{search}" aria-label="찾기">{filters}</div>{remote}</div>
 
 {groups}
 
@@ -474,17 +511,94 @@ SCRIPTS = {
   });
   show();
 })();""",
+    # 키보드(위아래, Home, End, Enter, Esc)로도 고르고, 고른 값은 change 이벤트로 검색 스크립트에 알림
+    "filter": """(function(){
+  var open=null;
+  function close(focus){
+    if(!open) return; var s=open; open=null;
+    s.querySelector('.sel-list').hidden=true;
+    s.querySelector('.sel-btn').setAttribute('aria-expanded','false');
+    if(focus) s.querySelector('.sel-btn').focus();
+  }
+  function act(s,li){
+    s.querySelectorAll('li').forEach(function(x){ x.classList.toggle('act',x===li); });
+    s.querySelector('.sel-list').setAttribute('aria-activedescendant',li.id);
+    li.scrollIntoView({block:'nearest'});
+  }
+  function show(s){
+    close(false); open=s;
+    var list=s.querySelector('.sel-list');
+    list.hidden=false; s.querySelector('.sel-btn').setAttribute('aria-expanded','true');
+    act(s,list.querySelector('[aria-selected="true"]')); list.focus();
+  }
+  function choose(s,li){
+    s.dataset.v=li.dataset.v;
+    s.querySelectorAll('li').forEach(function(x){ x.setAttribute('aria-selected',x===li?'true':'false'); });
+    var v=s.querySelector('.sel-v'); v.textContent='';
+    v.appendChild(li.dataset.v?li.firstElementChild.cloneNode(true):document.createTextNode('전체'));
+    s.classList.toggle('on',!!li.dataset.v);
+    close(true); s.dispatchEvent(new Event('change'));
+  }
+  document.querySelectorAll('.sel').forEach(function(s){
+    var btn=s.querySelector('.sel-btn'), list=s.querySelector('.sel-list');
+    btn.addEventListener('click',function(){ open===s?close(true):show(s); });
+    btn.addEventListener('keydown',function(e){ if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); show(s); } });
+    list.addEventListener('click',function(e){ var li=e.target.closest('li'); if(li) choose(s,li); });
+    list.addEventListener('mousemove',function(e){ var li=e.target.closest('li'); if(li) act(s,li); });
+    list.addEventListener('keydown',function(e){
+      var o=[].slice.call(list.querySelectorAll('li')), i=o.findIndex(function(x){ return x.classList.contains('act'); });
+      if(e.key==='ArrowDown'){ e.preventDefault(); act(s,o[Math.min(i+1,o.length-1)]); }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); act(s,o[Math.max(i-1,0)]); }
+      else if(e.key==='Home'){ e.preventDefault(); act(s,o[0]); }
+      else if(e.key==='End'){ e.preventDefault(); act(s,o[o.length-1]); }
+      else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); choose(s,o[i]); }
+      else if(e.key==='Escape'){ e.preventDefault(); close(true); }
+      else if(e.key==='Tab'){ close(false); }
+    });
+  });
+  document.addEventListener('click',function(e){ if(open&&!open.contains(e.target)) close(false); });
+})();""",
+    # 고정된 검색 막대 높이만큼 띄워 이동하고, 지금 보는 묶음의 버튼에 표시
+    "remote": """(function(){
+  var bar=document.querySelector('.bar'), chips=document.querySelectorAll('.remote a');
+  chips.forEach(function(a){
+    a.addEventListener('click',function(e){
+      var g=document.getElementById(a.getAttribute('href').slice(1)); if(!g) return;
+      e.preventDefault();
+      window.scrollTo({top:g.getBoundingClientRect().top+scrollY-bar.offsetHeight-8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    });
+  });
+  function mark(){
+    var cur=null, edge=bar.getBoundingClientRect().bottom+24;
+    document.querySelectorAll('.group').forEach(function(g){ if(!g.hidden&&g.getBoundingClientRect().top<=edge) cur=g.id; });
+    chips.forEach(function(a){
+      var on=a.getAttribute('href')==='#'+cur; a.classList.toggle('on',on);
+      if(on) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current');
+    });
+  }
+  addEventListener('scroll',mark,{passive:true}); mark();
+})();""",
     "search": """(function(){
-  var q=document.getElementById('q'), empty=document.getElementById('empty');
-  q.addEventListener('input',function(){
-    var w=q.value.trim().toLowerCase(), any=false;
+  var q=document.getElementById('q'), empty=document.getElementById('empty'), sels=document.querySelectorAll('.sel');
+  function apply(){
+    var w=q.value.trim().toLowerCase(), any=false, want=[];
+    sels.forEach(function(s){ if(s.dataset.v) want.push(s.dataset.v); });
     document.querySelectorAll('.group').forEach(function(g){
       var n=0;
-      g.querySelectorAll('.card').forEach(function(c){ var hit=!w||c.textContent.toLowerCase().indexOf(w)>=0; c.hidden=!hit; if(hit)n++; });
+      g.querySelectorAll('.card').forEach(function(c){
+        var tags=[].map.call(c.querySelectorAll('.b'),function(b){return b.textContent});
+        var hit=(!w||c.textContent.toLowerCase().indexOf(w)>=0)&&want.every(function(v){return tags.indexOf(v)>=0});
+        c.hidden=!hit; if(hit)n++;
+      });
       g.hidden=n===0; if(n)any=true;
+      var chip=document.querySelector('.remote a[href="#'+g.id+'"]');
+      if(chip){ chip.hidden=n===0; chip.querySelector('small').textContent=n; }
     });
     empty.hidden=any;
-  });
+    dispatchEvent(new Event('scroll'));
+  }
+  q.addEventListener('input',apply);
+  sels.forEach(function(s){ s.addEventListener('change',apply); });
 })();""",
 }
 
