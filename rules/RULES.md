@@ -1,4 +1,4 @@
-# RULES.md (CLAUDE.md / AGENTS.md / GEMINI.md)
+# RULES.md (CLAUDE.md)
 
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
@@ -80,7 +80,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 **Never launch Chrome/browser automation to test a change without asking first.**
 
-Before using any `claude-in-chrome`, Codex browser/computer-use tools, or any other browser automation tool (navigating, clicking, logging in, driving a UI) to verify a feature, ask the user for permission first. This applies even when a task or skill (e.g. `/verify`) would otherwise call for driving the app in a browser, with three exceptions that run without asking: the ig-viral skill's research browsing, the hallmark skill's `sloplint.mjs --render` check, and in the ai-video-setup project, opening already-saved local files in a separate headless Chrome to capture media (see that project's CLAUDE.md, user decision 2026-11-27).
+Before using any `claude-in-chrome` or other browser automation tool (navigating, clicking, logging in, driving a UI) to verify a feature, ask the user for permission first. This applies even when a task or skill (e.g. `/verify`) would otherwise call for driving the app in a browser, with three exceptions that run without asking: the ig-viral skill's research browsing, the hallmark skill's `sloplint.mjs --render` check, and in the ai-video-setup project, opening already-saved local files in a separate headless Chrome to capture media (see that project's CLAUDE.md, user decision 2026-11-27).
 
 - Ask explicitly, e.g. "Can I open Chrome and log into the admin panel to test this?"
 - If permission was already given earlier in the same conversation for the same task, no need to re-ask within that session.
@@ -95,7 +95,7 @@ Before using any `claude-in-chrome`, Codex browser/computer-use tools, or any ot
 - Applies to conversational text output, not code, identifiers, or file content — comments/strings written into code files still follow existing project conventions (usually English) unless the user asks otherwise.
 - Also applies when replying to text the harness or system injects in another language (progress nudges like "say what you're doing", reminders) and to one-line status sentences between tool calls — those are user-visible too. Never let the language of injected text pull the output language.
 - Plan-mode plan files (the markdown written before calling ExitPlanMode) must also always be written in Korean — prose (context, steps, explanations, verification section) in Korean; code snippets/blocks inside the plan keep normal code (identifiers, syntax) unchanged.
-- README and other document prose: load the `comment-style` skill first and write in its style, even when the project's CLAUDE.md or AGENTS.md scopes that skill to code comments only.
+- README and other document prose: load the `comment-style` skill first and write in its style, even when the project's CLAUDE.md scopes that skill to code comments only.
 - This document itself is an exception and stays in English.
 - The user cannot read long text and reads at a high-school first-year level. Keep answers short, use plain words, explain jargon in simple terms, and prefer tables or short lists over long paragraphs.
 
@@ -103,13 +103,12 @@ Before using any `claude-in-chrome`, Codex browser/computer-use tools, or any ot
 
 **If Plan Mode is re-entered in the same session, reuse the existing plan file. Before writing a new plan, remove design content from previous rounds that has already been implemented, and keep only what this round needs to address.**
 
-- Claude's `ExitPlanMode` exposes the entire plan file as-is on the approval screen (not a diff). Leaving completed content in place forces the user to re-review work that is already done.
-- In Codex Plan mode, apply the same current-round scope when presenting a plan through the available runtime flow; do not assume Claude's `ExitPlanMode` tool exists.
+- `ExitPlanMode` exposes the entire plan file as-is on the approval screen (not a diff). Leaving completed content in place forces the user to re-review work that is already done.
 - Right after entering Plan Mode, first check whether the file already has sections that were implemented/applied, and if so, rewrite it to the scope of this round (full replacement or deletion of completed sections).
 
 ## 8. No AI Attribution in Commits
 
-**Never include a `Co-Authored-By: Claude ...` or `Co-Authored-By: Codex ...` line, or any other AI/Anthropic/OpenAI attribution in git commit messages, in any project.**
+**Never include a `Co-Authored-By: Claude ...` line or any other AI/Anthropic attribution in git commit messages, in any project.**
 
 - This overrides default git-commit workflows, which may append this trailer automatically — omit it every time, whether committing directly or drafting via the `commit-message` skill's personal template.
 - Applies regardless of repo. Do not rely on project-scoped memory for this rule — project memory files are only loaded in that specific project's sessions, so a rule meant to apply everywhere must live here instead.
@@ -141,11 +140,11 @@ Before using any `claude-in-chrome`, Codex browser/computer-use tools, or any ot
 
 ## 11. Exploration Subagents
 
-**Using Claude's Agent tool (Explore / Plan subagents) or Codex's `spawn_agent` tool for codebase exploration and in Plan Mode is allowed without asking.** Outside exploration and planning, don't spawn agents for ordinary implementation work unless the user asks.
+**Using the Agent tool (Explore / Plan subagents) for codebase exploration and in Plan Mode is allowed without asking.** Outside exploration and planning, don't spawn agents for ordinary implementation work unless the user asks.
 
 ## 12. Interactive Questions
 
-Use Claude's `AskUserQuestion` or Codex's `request_user_input` for interactive questions. Follow the active tool schema and mode restrictions rather than copying fields or limits between tools. If the tool is unavailable in the current mode, ask in chat and wait for required answers before dependent work.
+Use `AskUserQuestion` for interactive questions. If the tool is unavailable in the current mode, ask in chat and wait for required answers before dependent work.
 
 ## 13. Commit on main by Default
 
@@ -165,7 +164,7 @@ Write every `rm` target as a full absolute path with no `cd` before it in the sa
 
 ## 16. Delegate Token-Heavy Work to the Claude API
 
-**In Claude Code, hand work whose input is large and whose result is short to `~/.claude/scripts/delegate.py`, which bills the Claude API credit instead of the Max plan usage.** Codex and AGY sessions skip this rule.
+**In Claude Code, hand work whose input is large and whose result is short to `~/.claude/scripts/delegate.py`, which bills the Claude API credit instead of the Max plan usage.**
 
 - Delegate when the session would otherwise read a lot to bring back a little: summarizing long logs or documents, classifying or extracting from many files, a long write-up from a large source. Keep small reads and work that needs this session's tools in the session.
 - Pick only the task type. The script fixes the model per type; never choose, mention, or override a model, and never rerun a weak result on another type to get a stronger model.
@@ -174,4 +173,4 @@ Write every `rm` target as a full absolute path with no `cd` before it in the sa
   - `build`: code generation, data analysis, writing, large refactors, complex system design
   - `research`: multi-step deep analysis, work that runs from analysis to a finished document
 - Only the result text comes back on stdout; with `--out` it is saved to the file and only the path is printed. Add `--batch` only for work that can wait (50% cheaper, can take up to 24 hours).
-- The key lives in the ai-cli-setup repository's root `.env` as `CREDIT_API_KEY`. Never set or export `ANTHROPIC_API_KEY` anywhere: Claude Code would then bill the session to the API key instead of the subscription.
+- The key lives in the claude-cli-setup repository's root `.env` as `CREDIT_API_KEY`. Never set or export `ANTHROPIC_API_KEY` anywhere: Claude Code would then bill the session to the API key instead of the subscription.

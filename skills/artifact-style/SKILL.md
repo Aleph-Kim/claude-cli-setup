@@ -15,7 +15,7 @@ description: The user's fixed component library for Artifact pages (Korean readi
 
 ## 대상 정하기
 
-새 페이지를 만들 때마다 페이지 JSON을 쓰기 전에 AskUserQuestion(Codex는 request_user_input)으로 대상을 질문하고 답을 받은 뒤 시작. 사용자가 요청에서 대상을 말했어도 생략하지 않음. 선택지는 「나만 보기 (로컬)」, 「나만 보기 (아티팩트)」, 「링크만 공유받은 사람」 세 개. 나만 보기 둘은 `self`, 링크만 공유받은 사람은 `shared`를 페이지 JSON의 `audience`에 적음 (빠지면 빌드 실패). 로컬을 고르면 Artifact 도구로 게시하지 않고 빌드한 HTML을 `open`으로 브라우저에서 열고 파일 경로를 알림. 이미 만든 페이지를 고쳐 다시 빌드할 때는 JSON에 적힌 대상과 처음 고른 방식(로컬 또는 아티팩트)을 그대로 사용.
+새 페이지를 만들 때마다 페이지 JSON을 쓰기 전에 AskUserQuestion으로 대상을 질문하고 답을 받은 뒤 시작. 사용자가 요청에서 대상을 말했어도 생략하지 않음. 선택지는 「나만 보기 (로컬)」, 「나만 보기 (아티팩트)」, 「링크만 공유받은 사람」 세 개. 나만 보기 둘은 `self`, 링크만 공유받은 사람은 `shared`를 페이지 JSON의 `audience`에 적음 (빠지면 빌드 실패). 로컬을 고르면 Artifact 도구로 게시하지 않고 빌드한 HTML을 `open`으로 브라우저에서 열고 파일 경로를 알림. 이미 만든 페이지를 고쳐 다시 빌드할 때는 JSON에 적힌 대상과 처음 고른 방식(로컬 또는 아티팩트)을 그대로 사용.
 
 | audience | 읽는 사람 | 쓰는 법 |
 |---|---|---|

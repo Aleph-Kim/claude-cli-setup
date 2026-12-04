@@ -71,11 +71,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 backup_root() {
-  # skills 하위 백업의 스킬 오인식 방지를 위한 CLI 홈별 백업 분리
+  # skills 하위 백업의 스킬 오인식 방지를 위한 Claude 홈 백업 폴더 분리
   case "$1" in
     "$HOME/.claude/"*) echo "$HOME/.claude/backup" ;;
-    "$HOME/.gemini/"*) echo "$HOME/.gemini/backup" ;;
-    "$HOME/.codex/"*) echo "$HOME/.codex/backup" ;;
     *) echo "$(dirname "$1")/backup" ;;
   esac
 }
@@ -264,9 +262,7 @@ configure_language_setting() {
 
 if [ "$INSTALL_RULES" = true ]; then
   link_group "규칙" \
-    "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.claude/CLAUDE.md" \
-    "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.gemini/GEMINI.md" \
-    "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.codex/AGENTS.md"
+    "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.claude/CLAUDE.md"
 
   echo "==> settings.json에 응답 언어 설정 등록 중"
   configure_language_setting "$HOME/.claude/settings.json" "korean"
@@ -274,30 +270,15 @@ fi
 
 if [ "$INSTALL_STATUSLINE" = true ]; then
   link_group "상태표시줄" \
-    "$SCRIPT_DIR/statusline/agy-statusline.js"$'\t'"$HOME/.gemini/antigravity-cli/statusline.js" \
-    "$SCRIPT_DIR/statusline/claude-statusline.sh"$'\t'"$HOME/.claude/statusline.sh" \
-    "$SCRIPT_DIR/statusline/codex-runcat-hook.py"$'\t'"$HOME/.codex/runcat-hook.py"
+    "$SCRIPT_DIR/statusline/claude-statusline.sh"$'\t'"$HOME/.claude/statusline.sh"
 
   echo "==> settings.json에 상태표시줄 설정 등록 중"
-  configure_statusline_setting "$HOME/.gemini/antigravity-cli/settings.json" "command" "node $HOME/.gemini/antigravity-cli/statusline.js"
   configure_statusline_setting "$HOME/.claude/settings.json" "command" "bash $HOME/.claude/statusline.sh"
-  if command -v python3 >/dev/null 2>&1; then
-    python3 "$SCRIPT_DIR/statusline/configure-codex.py" || echo "  Codex 상태줄 설정을 건너뜁니다" >&2
-    if [ "$HOME/.codex/runcat-hook.py" -ef "$SCRIPT_DIR/statusline/codex-runcat-hook.py" ]; then
-      python3 "$SCRIPT_DIR/statusline/configure-codex-runcat.py" "$HOME/.codex/runcat-hook.py" || echo "  Codex RunCat hook 설정을 건너뜁니다" >&2
-    else
-      echo "  RunCat hook 원본이 연결되지 않아 등록을 건너뜁니다" >&2
-    fi
-  else
-    echo "  경고: python3을 찾을 수 없어 Codex 상태줄 설정을 건너뜁니다" >&2
-  fi
 fi
 
 if [ "$INSTALL_SKILLS" = true ]; then
   TARGET_SKILL_DIRS=(
     "$HOME/.claude/skills"
-    "$HOME/.gemini/config/skills"
-    "$HOME/.codex/skills"
   )
 
   # 외부 스킬 보존을 위한 저장소 소유 끊어진 링크만 제거
