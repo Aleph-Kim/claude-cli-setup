@@ -274,16 +274,22 @@ def block(b, p, ctx):
     return BLOCKS[kind]({k: v for k, v in b.items() if k != "type"}, p, ctx)
 
 
-def section(s, p, ctx):
-    s = keys(s, p, ["id", "nav", "eyebrow", "title", "blocks"])
-    sid = s.get("id")
+def new_id(sid, p, ctx):
     if not isinstance(sid, str) or not SLUG.match(sid) or sid in RESERVED_IDS or sid.startswith("comment-"):
-        fail(p + ".id", "영어 소문자, 숫자, 하이픈만 (settings 등 예약어 제외)")
-        sid = "x"
-    elif sid in ctx["ids"]:
-        fail(p + ".id", f"{sid} 중복")
+        fail(p, "영어 소문자, 숫자, 하이픈만 (settings 등 예약어 제외)")
+        return "x"
+    if sid in ctx["ids"]:
+        fail(p, f"{sid} 중복")
     ctx["ids"].add(sid)
-    ctx["nav"].append((sid, text(s.get("nav"), p + ".nav", 10)))
+    return sid
+
+
+# 버전 화면 안의 단락은 바로가기 칩이 없어 nav를 받지 않음
+def section(s, p, ctx, nav=True):
+    s = keys(s, p, ["id", "eyebrow", "title", "blocks"] + (["nav"] if nav else []))
+    sid = new_id(s.get("id"), p + ".id", ctx)
+    if nav:
+        ctx["nav"].append((sid, text(s.get("nav"), p + ".nav", 10)))
     blocks = items(s.get("blocks"), p + ".blocks", 1, 7)
     kinds = [b.get("type") for b in blocks if isinstance(b, dict)]
     for k in ("answer", "text"):
@@ -299,33 +305,61 @@ def footer(v):
     return f"<footer>{spans}</footer>"
 
 
+def hero(v, p):
+    h = keys(v, p, ["items"], ["eyebrow", "text"])
+    lis = "".join(f"<li>{text(t, f'{p}.items[{i}]', 50)}</li>" for i, t in enumerate(items(h.get("items"), p + ".items", 3, 4)))
+    eyebrow = text(h["eyebrow"], p + ".eyebrow", 30) if "eyebrow" in h else "1분 요약 · 이것만 기억하세요"
+    para = f'<p>{text(h["text"], p + ".text", 160)}</p>' if "text" in h else ""
+    return f'''<section class="hero" aria-label="1분 요약">
+<span class="eyebrow">{eyebrow}</span>
+<ol>{lis}</ol>
+{para}
+</section>'''
+
+
+# 회차처럼 같은 형식으로 쌓이는 기록은 versions로 나눠 버전 리모컨으로 한 번에 하나만 표시
+def versions(page, ctx):
+    chips, panels = [], []
+    for i, v in enumerate(items(page.get("versions"), "versions", 2, 10)):
+        p = f"versions[{i}]"
+        v = keys(v, p, ["id", "nav", "hero", "sections"])
+        vid = new_id(v.get("id"), p + ".id", ctx)
+        on = ' class="on" aria-current="true"' if i == 0 else ""
+        chips.append(f'<a href="#{vid}"{on}>{text(v.get("nav"), p + ".nav", 10)}</a>')
+        secs = "\n\n".join(section(s, f"{p}.sections[{j}]", ctx, nav=False) for j, s in enumerate(items(v.get("sections"), p + ".sections", 1, 10)))
+        panels.append(f'<div class="ver" id="{vid}"{" hidden" if i else ""}>\n{hero(v.get("hero"), p + ".hero")}\n\n{secs}\n</div>')
+    ctx["scripts"].add("versions")
+    bar = f'<div class="bar"><nav class="remote" aria-label="버전">{"".join(chips)}</nav></div>'
+    return bar, "\n\n".join(panels)
+
+
 def doc(page, ctx):
-    keys(page, "page", ["layout", "audience", "title", "eyebrow", "h1", "hero", "sections", "footer"], ["lead", "intro"])
-    hero = keys(page.get("hero"), "hero", ["items"], ["eyebrow", "text"])
-    hero_items = "".join(f"<li>{text(t, f'hero.items[{i}]', 50)}</li>" for i, t in enumerate(items(hero.get("items"), "hero.items", 3, 4)))
-    hero_eyebrow = text(hero["eyebrow"], "hero.eyebrow", 30) if "eyebrow" in hero else "1분 요약 · 이것만 기억하세요"
-    hero_text = f'<p>{text(hero["text"], "hero.text", 160)}</p>' if "text" in hero else ""
-    sections = "\n\n".join(section(s, f"sections[{i}]", ctx) for i, s in enumerate(items(page.get("sections"), "sections", 1, 10)))
+    need = ["versions"] if "versions" in page else ["hero", "sections"]
+    keys(page, "page", ["layout", "audience", "title", "eyebrow", "h1", "footer"] + need, ["lead", "intro"])
     lead = f'<p class="muted">{text(page["lead"], "lead", 80)}</p>' if "lead" in page else ""
     if "intro" in ctx:
         lead = f'<p class="intro">{ctx["intro"]}</p>\n' + lead
-    nav = "".join(f'<a href="#{sid}">{label}</a>' for sid, label in ctx["nav"])
-    return f'''<div class="wrap">
-
-<header>
+    if "versions" in page:
+        nav, body = versions(page, ctx)
+    else:
+        sections = "\n\n".join(section(s, f"sections[{i}]", ctx) for i, s in enumerate(items(page.get("sections"), "sections", 1, 10)))
+        links = "".join(f'<a href="#{sid}">{label}</a>' for sid, label in ctx["nav"])
+        nav = f'<nav aria-label="바로가기">{links}</nav>'
+        body = f"{hero(page.get('hero'), 'hero')}\n\n{sections}"
+    head = f'''<header>
 <span class="eyebrow">{text(page.get("eyebrow"), "eyebrow", 50)}</span>
 <h1>{text(page.get("h1"), "h1", 30)}</h1>
-{lead}
-<nav aria-label="바로가기">{nav}</nav>
-</header>
+{lead}'''
+    # 버전 리모컨은 화면 위에 고정되도록 머리 밖에 둠
+    if "versions" in page:
+        head += f"\n</header>\n\n{nav}"
+    else:
+        head += f"\n{nav}\n</header>"
+    return f'''<div class="wrap">
 
-<section class="hero" aria-label="1분 요약">
-<span class="eyebrow">{hero_eyebrow}</span>
-<ol>{hero_items}</ol>
-{hero_text}
-</section>
+{head}
 
-{sections}
+{body}
 
 {footer(page.get("footer"))}
 
@@ -426,10 +460,21 @@ def catalog(page, ctx):
     if filters:
         ctx["scripts"].add("filter")
     sums = ""
+    opts_all = {o for flt in flts if isinstance(flt, dict) for o in flt.get("options") or []}
     for i, it in enumerate(items(page.get("summary"), "summary", 2, 4)):
         q = f"summary[{i}]"
-        it = keys(it, q, ["value", "label"])
-        sums += f'<div class="sum"><b>{text(it.get("value"), q + ".value", 12)}</b><span>{text(it.get("label"), q + ".label", 20)}</span></div>'
+        it = keys(it, q, ["value", "label"], ["filter"])
+        inner = f'<b>{text(it.get("value"), q + ".value", 12)}</b><span>{text(it.get("label"), q + ".label", 20)}</span>'
+        # 숫자 칸을 누르면 검색을 비우고 그 선택지로 거름, 빈 글자는 전체 보기
+        if "filter" in it:
+            v = it["filter"]
+            if not isinstance(v, str) or (v and v not in opts_all):
+                fail(q + ".filter", "빈 글자(전체) 또는 filters의 options 중 하나여야 함")
+                continue
+            ctx["scripts"].add("sumfilter")
+            sums += f'<button type="button" class="sum" data-filter="{html.escape(v)}">{inner}</button>'
+        else:
+            sums += f'<div class="sum">{inner}</div>'
     groups = ""
     remote = ""
     for g, grp in enumerate(items(page.get("groups"), "groups", 1, 20)):
@@ -577,6 +622,37 @@ SCRIPTS = {
     });
   }
   addEventListener('scroll',mark,{passive:true}); mark();
+})();""",
+    # 고른 버전 화면만 보이고, 내려 읽던 중이면 그 버전 첫머리로 이동
+    "versions": """(function(){
+  var bar=document.querySelector('.bar'), chips=document.querySelectorAll('.remote a'), vers=document.querySelectorAll('.ver');
+  chips.forEach(function(a){
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      var id=a.getAttribute('href').slice(1), cur=null;
+      vers.forEach(function(v){ v.hidden=v.id!==id; if(v.id===id) cur=v; });
+      chips.forEach(function(c){
+        var on=c===a; c.classList.toggle('on',on);
+        if(on) c.setAttribute('aria-current','true'); else c.removeAttribute('aria-current');
+      });
+      var top=cur.getBoundingClientRect().top+scrollY-bar.offsetHeight-8;
+      if(scrollY>top) window.scrollTo({top:top});
+    });
+  });
+})();""",
+    "sumfilter": """(function(){
+  var q=document.getElementById('q');
+  document.querySelectorAll('button.sum').forEach(function(b){
+    b.addEventListener('click',function(){
+      var v=b.dataset.filter;
+      q.value='';
+      document.querySelectorAll('.sel').forEach(function(s){
+        var li=[].filter.call(s.querySelectorAll('li'),function(x){ return x.dataset.v===v; })[0]||s.querySelector('li[data-v=""]');
+        li.click();
+      });
+      q.dispatchEvent(new Event('input'));
+    });
+  });
 })();""",
     "search": """(function(){
   var q=document.getElementById('q'), empty=document.getElementById('empty'), sels=document.querySelectorAll('.sel');

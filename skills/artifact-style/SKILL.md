@@ -31,7 +31,7 @@ description: The user's fixed component library for Artifact pages (Korean readi
 
 ## 작업 순서
 
-1. `examples/doc.json`(문서형) 또는 `examples/catalog.json`(목록형)을 읽고 같은 모양으로 페이지 JSON 작성. 저장 위치는 사용자가 정하지 않았으면 스크래치패드
+1. `examples/doc.json`(문서형, 버전으로 나누면 `examples/versions.json`) 또는 `examples/catalog.json`(목록형)을 읽고 같은 모양으로 페이지 JSON 작성. 저장 위치는 사용자가 정하지 않았으면 스크래치패드
 2. `python3 -I <이 폴더>/build.py page.json -o page.html` 실행
 3. 오류가 나오면 JSON을 고쳐 다시 빌드. 글자 수 초과는 줄이거나 `details`로 접기
 4. 생성된 HTML을 그대로 Artifact 도구로 게시 (로컬은 `open`으로 열기). 생성된 HTML은 손으로 고치지 않고, 고칠 때도 JSON을 고쳐 다시 빌드
@@ -60,6 +60,8 @@ description: The user's fixed component library for Artifact pages (Korean readi
 
 페이지: `audience`, `intro`(shared 필수 120자, 큰 제목 아래 소개 문단), `title`(20자, 탭 이름), `eyebrow`, `h1`(30자), `lead`(선택), `hero`, `sections`(1~10개), `footer`(1~4줄, 출처와 확인 못 한 내용)
 
+- `versions`: 회차, 판(版)처럼 같은 형식으로 쌓이는 기록을 나눠 보여 줄 때 `hero`와 `sections` 대신 씀. 2~10개 {`id`, `nav`(버전 칩 10자), `hero`, `sections`(1~10개, 단락에 `nav` 없음)}. 버전 칩 줄(리모컨)이 화면 위에 고정되고, 누른 버전 화면만 보임. 처음엔 첫 버전이 보이므로 최신 버전을 맨 앞에. 견본은 `examples/versions.json`
+
 - `hero`: 1분 요약 빨간 상자. `items` 3~4개(50자), `text`(선택 160자), `eyebrow`(선택)
 - `sections[]`: `id`(영어 소문자 주소), `nav`(바로가기 칩 10자), `eyebrow`(30자), `title`(40자), `blocks`(1~7개)
 - 단락 바깥에는 `answer`와 `text`가 각각 1개까지, 나머지는 `details`로 접기
@@ -85,7 +87,7 @@ description: The user's fixed component library for Artifact pages (Korean readi
 
 ## 목록형 (`"layout": "catalog"`)
 
-여러 항목을 검색해서 찾는 페이지(도구 모음, 카탈로그). 페이지: `audience`, `intro`(shared 필수), `title`, `h1`, `eyebrow`(선택), `lead`(선택), `search`(선택, 검색창 안내), `summary` 2~4개 {`value`, `label`}, `picked`(선택, 체크 결과 칸 이름 30자, `pick` 카드가 있으면 필수), `filters`(선택, 검색창 옆 고르기 상자 0~3개 {`label` 8자, `options` 1~8개}. 선택지는 카드 `badges`의 `text`와 같은 글자여야 하고, 고른 배지가 붙은 카드만 남김. 영상 도구함과 같은 모양의 직접 만든 상자로, 선택지는 배지 모양과 해당 카드 수로 보이고 처음엔 「전체」), `groups` 1~20개 {`title`, `cards` 1~60개}, `footer`
+여러 항목을 검색해서 찾는 페이지(도구 모음, 카탈로그). 페이지: `audience`, `intro`(shared 필수), `title`, `h1`, `eyebrow`(선택), `lead`(선택), `search`(선택, 검색창 안내), `summary` 2~4개 {`value`, `label`, `filter`(선택, 누르면 검색을 비우고 거르는 칸. 빈 글자는 전체 보기, 그 밖에는 `filters`의 선택지 글자)}, `picked`(선택, 체크 결과 칸 이름 30자, `pick` 카드가 있으면 필수), `filters`(선택, 검색창 옆 고르기 상자 0~3개 {`label` 8자, `options` 1~8개}. 선택지는 카드 `badges`의 `text`와 같은 글자여야 하고, 고른 배지가 붙은 카드만 남김. 영상 도구함과 같은 모양의 직접 만든 상자로, 선택지는 배지 모양과 해당 카드 수로 보이고 처음엔 「전체」), `groups` 1~20개 {`title`, `cards` 1~60개}, `footer`
 
 - 카드: `name`(40자), `one`(한 줄 설명 120자), `badges` 0~5개 {`text` 16자, `tone` accent, line, ok, warn, new}, `info` 0~6줄 [이름 6자, 내용 160자], `links` 0~4개 {`text`, `url`}, `pick`(선택, 체크박스 이름 10자. 체크한 카드 이름이 `picked` 칸에 모여 복사 버튼으로 전달, 체크 상태는 브라우저에 저장), `evidence`(선택, 「근거 자료」 접기 1~8개 {`title` 40자, `date` 16자, `text` 220자, `img` 페이지 JSON 기준 jpg·png·webp 300KB 이하 경로, `src` 출처 주소 160자}. 그림은 페이지 안에 넣고 출처는 링크 없이 글자로 표시해 다른 창으로 나가지 않음)
 - 검색창이 카드 글자 전체를 찾고, 결과 없는 묶음은 숨김

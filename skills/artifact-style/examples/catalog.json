@@ -10,7 +10,8 @@
   "summary": [
     {
       "value": "3",
-      "label": "전체 항목"
+      "label": "전체 항목",
+      "filter": ""
     },
     {
       "value": "1",
