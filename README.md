@@ -67,7 +67,7 @@ RunCat 연동 설정:
 - `extract`: 요청당 프롬프트 10만 토큰 이하로 입력 분할 후 여러 번 호출 (초과 시 입력 요율 5배)
 - `--batch`: Batch API 제출로 50% 할인, 완료까지 대기 (보통 1시간 이내, 최대 24시간)
 - 실행에 [uv](https://docs.astral.sh/uv/) 필요, 첫 실행 시 `anthropic` SDK 자동 설치
-- API 키: 저장소 루트의 `.env.example`을 `.env`로 복사 후 `CREDIT_API_KEY` 입력
+- API 키: 저장소 루트의 `.env.example`을 `.env`로 복사 후 `CREDIT_API_KEY` 입력 (docs-upload를 쓰면 `DOCS_URL`, `DOCS_PASSWORD`도 입력)
   - `ANTHROPIC_API_KEY` 설정 금지 (설정 시 Claude Code 세션이 구독 대신 API 키로 인증)
 - 위임 규칙: `rules/RULES.md`의 16번 항목
 

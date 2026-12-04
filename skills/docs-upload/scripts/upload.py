@@ -249,8 +249,9 @@ def main():
     file_content = target_file.read_text(encoding="utf-8", errors="replace")
 
     # 2. .env 파일 탐색 및 로드
-    skill_root = pathlib.Path(__file__).resolve().parent.parent
-    env_path = pathlib.Path(args.env_file).resolve() if args.env_file else (skill_root / ".env")
+    # ~/.claude/skills의 링크를 따라가 저장소 루트의 .env 사용
+    repo_root = pathlib.Path(__file__).resolve().parents[3]
+    env_path = pathlib.Path(args.env_file).resolve() if args.env_file else (repo_root / ".env")
     env_vars = load_env_file(env_path)
 
     base_url = (
