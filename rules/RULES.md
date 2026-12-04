@@ -170,9 +170,11 @@ Write every `rm` target as a full absolute path with no `cd` before it in the sa
 - Explore subagents find things; `delegate.py` digests things already found. Unknown location or needs search tools: Explore (Section 11). Paths known: delegate. When an Explore agent returns a list of large files to digest, pass those paths to `delegate.py` rather than reading them.
 - Never delegate code this session is about to edit or debug, or anything where an exact line matters: read those directly. A delegated result is a summary, not evidence; verify any claim the change depends on by reading that part of the source.
 - Command output (logs, long diffs, test dumps) counts as input: redirect it to a scratchpad file, then pass the file with `--files`.
+- Web references and link write-ups: the session only collects candidate URLs (its own search, short results); put the URLs in `--prompt` and add `--web` so the API reads the pages, follows their links and returns only the digest. `--web` cannot search and cannot read pages rendered by JavaScript; paid web search is deliberately not available.
+- Run independent delegations in parallel like subagents: start each call as a background Bash command with its own `--out` file, give it only the instruction and the rules it must follow, and read only the results.
 - Results longer than a screen go to `--out`; read only the part needed.
 - Pick only the task type. The script fixes the model per type; never choose, mention, or override a model, and never rerun a weak result on another type to get a stronger model.
-- Usage: `~/.claude/scripts/delegate.py --task <type> --prompt "<instruction>" [--files <path...>] [--out <path>] [--batch]`
+- Usage: `~/.claude/scripts/delegate.py --task <type> --prompt "<instruction>" [--files <path...>] [--out <path>] [--web] [--batch]`
   - `extract`: summarizing, classifying, extracting, format conversion; simple bulk work
   - `build`: code generation, data analysis, writing, large refactors, complex system design
   - `research`: multi-step deep analysis, work that runs from analysis to a finished document

@@ -17,15 +17,17 @@ ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
 # 작업 유형별 모델 고정 (실패해도 상위 모델 재시도 없음)
 TASKS = {
-    "extract": {"model": "claude-haiku-5-5", "effort": "low", "max_tokens": 16000},
-    "build": {"model": "claude-opus-5-5", "effort": "high", "max_tokens": 64000},
-    "research": {"model": "claude-fable-5-2", "effort": "high", "max_tokens": 64000},
+    "extract": {"model": "claude-haiku-5-5", "effort": "low", "max_tokens": 16000, "fetch_uses": 5, "fetch_tokens": 8000},
+    "build": {"model": "claude-opus-5-5", "effort": "high", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
+    "research": {"model": "claude-fable-5-2", "effort": "high", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
 }
 
 # Haiku 5.5는 프롬프트 10만 토큰 초과 시 입력 요율 5배
 EXTRACT_LIMIT = 100_000
 # 분할 목표 크기 (한도 근처 재분할 반복 방지용 여유)
 CHUNK_TARGET = 80_000
+# 서버 도구 반복이 길어 pause_turn으로 멈췄을 때 이어서 요청하는 횟수 상한
+MAX_CONTINUATIONS = 5
 
 
 def load_key() -> str:
@@ -40,6 +42,22 @@ def load_key() -> str:
                 if value:
                     return value
     sys.exit(f"CREDIT_API_KEY가 없습니다: {ENV_PATH} (.env.example 참고)")
+
+
+def web_tools(task: str, cfg: dict) -> list[dict]:
+    """
+    추가 요금 없는 웹 페이지 읽기만 허용 (웹 검색은 검색당 과금이라 제외)
+    """
+    tool = {
+        "type": "web_fetch_20260318",
+        "name": "web_fetch",
+        "max_uses": cfg["fetch_uses"],
+        "max_content_tokens": cfg["fetch_tokens"],
+    }
+    # 코드 실행을 거친 읽기는 max_uses에 잡히지 않아 10만 토큰 한도 계산이 깨지므로 직접 읽기만 허용
+    if task == "extract":
+        tool["allowed_callers"] = ["direct"]
+    return [tool]
 
 
 def split_text(text: str, max_chars: int) -> list[str]:
@@ -85,32 +103,34 @@ def render(prompt: str, blocks: list[str], part: tuple[int, int] | None = None) 
     return "\n\n".join([*blocks, prompt])
 
 
-def count(client: anthropic.Anthropic, model: str, text: str) -> int:
+def count(client: anthropic.Anthropic, model: str, text: str, tools: list[dict]) -> int:
     return client.messages.count_tokens(
-        model=model, messages=[{"role": "user", "content": text}]
+        model=model, messages=[{"role": "user", "content": text}], **({"tools": tools} if tools else {})
     ).input_tokens
 
 
-def plan_extract(client, model, prompt, docs) -> list[str]:
+def plan_extract(client, model, prompt, docs, tools, reserve: int) -> list[str]:
+    # 웹 페이지 읽기로 늘어날 입력만큼 한도에서 미리 제외
+    limit, target = EXTRACT_LIMIT - reserve, CHUNK_TARGET - reserve
     whole = render(prompt, [block for chunk in pack(docs, sys.maxsize) for block in chunk])
-    total = count(client, model, whole)
-    if total <= EXTRACT_LIMIT:
+    total = count(client, model, whole, tools)
+    if total <= limit:
         return [whole]
     if not docs:
         sys.exit(f"프롬프트만으로 {total} 토큰이라 나눌 파일 입력이 없습니다")
 
     chars_per_token = len(whole) / total
-    max_chars = int(CHUNK_TARGET * chars_per_token) - len(prompt)
+    max_chars = int(target * chars_per_token) - len(prompt)
     while True:
         if max_chars <= 0:
             sys.exit("지시문이 너무 길어 입력을 나눌 수 없습니다")
         chunks = pack(docs, max_chars)
         texts = [render(prompt, c, (i, len(chunks))) for i, c in enumerate(chunks, 1)]
-        worst = max(count(client, model, t) for t in texts)
-        if worst <= EXTRACT_LIMIT:
+        worst = max(count(client, model, t, tools) for t in texts)
+        if worst <= limit:
             return texts
         # 글자당 토큰 추정이 빗나간 만큼 줄여 재분할
-        max_chars = int(max_chars * CHUNK_TARGET / worst)
+        max_chars = int(max_chars * target / worst)
 
 
 def text_of(message, label: str) -> str:
@@ -119,21 +139,33 @@ def text_of(message, label: str) -> str:
     return "".join(b.text for b in message.content if b.type == "text")
 
 
-def run_direct(client, cfg, texts: list[str]) -> list[str]:
+def run_direct(client, cfg, texts: list[str], tools: list[dict]) -> list[str]:
     outputs = []
     for i, text in enumerate(texts, 1):
-        # 긴 출력의 HTTP 시간 초과 방지용 스트리밍
-        with client.messages.stream(
-            model=cfg["model"],
-            max_tokens=cfg["max_tokens"],
-            output_config={"effort": cfg["effort"]},
-            messages=[{"role": "user", "content": text}],
-        ) as stream:
-            outputs.append(text_of(stream.get_final_message(), f"부분 {i}"))
+        messages = [{"role": "user", "content": text}]
+        parts = []
+        for _ in range(MAX_CONTINUATIONS):
+            # 긴 출력의 HTTP 시간 초과 방지용 스트리밍
+            with client.messages.stream(
+                model=cfg["model"],
+                max_tokens=cfg["max_tokens"],
+                output_config={"effort": cfg["effort"]},
+                messages=messages,
+                **({"tools": tools} if tools else {}),
+            ) as stream:
+                message = stream.get_final_message()
+            parts.append(text_of(message, f"부분 {i}"))
+            if message.stop_reason != "pause_turn":
+                break
+            # 멈춘 응답을 그대로 이어 붙여 재요청하면 서버가 이어서 진행
+            messages.append({"role": "assistant", "content": message.content})
+        else:
+            print(f"경고: 부분 {i} 이어하기 상한 도달로 결과 일부 누락 가능", file=sys.stderr)
+        outputs.append("".join(parts))
     return outputs
 
 
-def run_batch(client, cfg, texts: list[str]) -> tuple[list[str], bool]:
+def run_batch(client, cfg, texts: list[str], tools: list[dict]) -> tuple[list[str], bool]:
     batch = client.messages.batches.create(
         requests=[
             Request(
@@ -143,6 +175,7 @@ def run_batch(client, cfg, texts: list[str]) -> tuple[list[str], bool]:
                     max_tokens=cfg["max_tokens"],
                     output_config={"effort": cfg["effort"]},
                     messages=[{"role": "user", "content": text}],
+                    **({"tools": tools} if tools else {}),
                 ),
             )
             for i, text in enumerate(texts, 1)
@@ -157,6 +190,8 @@ def run_batch(client, cfg, texts: list[str]) -> tuple[list[str], bool]:
     for r in client.messages.batches.results(batch.id):
         if r.result.type == "succeeded":
             results[r.custom_id] = text_of(r.result.message, r.custom_id)
+            if r.result.message.stop_reason == "pause_turn":
+                print(f"경고: {r.custom_id} 웹 읽기 도중 멈춰 결과 일부 누락 가능", file=sys.stderr)
 
     # 결과는 순서 없이 도착하므로 custom_id 기준 정렬, 실패분은 표시만 하고 재시도 없음
     outputs, failed = [], False
@@ -177,6 +212,7 @@ def main() -> None:
     parser.add_argument("--files", nargs="+", default=[])
     parser.add_argument("--out")
     parser.add_argument("--batch", action="store_true")
+    parser.add_argument("--web", action="store_true", help="프롬프트와 파일 속 URL, 읽은 페이지의 링크 읽기 허용")
     args = parser.parse_args()
 
     docs = []
@@ -187,17 +223,19 @@ def main() -> None:
         docs.append((f, path.read_text(encoding="utf-8", errors="replace")))
 
     cfg = TASKS[args.task]
+    tools = web_tools(args.task, cfg) if args.web else []
     client = anthropic.Anthropic(api_key=load_key())
     failed = False
     try:
         if args.task == "extract":
-            texts = plan_extract(client, cfg["model"], args.prompt, docs)
+            reserve = cfg["fetch_uses"] * cfg["fetch_tokens"] if args.web else 0
+            texts = plan_extract(client, cfg["model"], args.prompt, docs, tools, reserve)
         else:
             texts = [render(args.prompt, pack(docs, sys.maxsize)[0] if docs else [])]
         if args.batch:
-            outputs, failed = run_batch(client, cfg, texts)
+            outputs, failed = run_batch(client, cfg, texts, tools)
         else:
-            outputs = run_direct(client, cfg, texts)
+            outputs = run_direct(client, cfg, texts, tools)
     except anthropic.AuthenticationError:
         sys.exit(f"API 키 인증 실패: {ENV_PATH}의 CREDIT_API_KEY 확인 필요")
     except anthropic.RateLimitError as e:

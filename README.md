@@ -55,7 +55,7 @@ RunCat 연동 설정:
 토큰이 많이 드는 작업을 Max 플랜 사용량 대신 Claude API 월간 크레딧으로 처리하는 위임 스크립트
 
 - 원본: `scripts/delegate.py`, 설치 경로: `~/.claude/scripts/delegate.py`
-- 사용법: `delegate.py --task <유형> --prompt "<지시>" [--files <경로...>] [--out <저장 경로>] [--batch]`
+- 사용법: `delegate.py --task <유형> --prompt "<지시>" [--files <경로...>] [--out <저장 경로>] [--web] [--batch]`
 - 작업 유형별 모델 고정, 실패나 낮은 품질에도 상위 모델 재시도 없음
 
 | 유형 | 모델 | 용도 |
@@ -65,6 +65,7 @@ RunCat 연동 설정:
 | `research` | `claude-fable-5-2` | 다단계 심층 분석, 분석부터 완성 문서까지 이어지는 작업 |
 
 - `extract`: 요청당 프롬프트 10만 토큰 이하로 입력 분할 후 여러 번 호출 (초과 시 입력 요율 5배)
+- `--web`: 프롬프트와 파일 속 URL, 읽은 페이지의 링크를 API가 직접 읽기 (웹 검색은 검색당 추가 요금이라 제외, 토큰 비용만 발생)
 - `--batch`: Batch API 제출로 50% 할인, 완료까지 대기 (보통 1시간 이내, 최대 24시간)
 - 실행에 [uv](https://docs.astral.sh/uv/) 필요, 첫 실행 시 `anthropic` SDK 자동 설치
 - 설치 시 `~/.claude/settings.json` 허용 목록에 `delegate.py` 실행 등록 (승인 창 없이 실행, 기존 목록 보존)
