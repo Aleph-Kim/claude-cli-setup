@@ -19,7 +19,7 @@ ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 TASKS = {
     "extract": {"model": "claude-haiku-5-5", "effort": "low", "max_tokens": 16000, "fetch_uses": 5, "fetch_tokens": 8000},
     "build": {"model": "claude-opus-5-5", "effort": "high", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
-    "research": {"model": "claude-fable-5-2", "effort": "high", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
+    "research": {"model": "claude-opus-5-5", "effort": "xhigh", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
 }
 
 # Haiku 5.5는 프롬프트 10만 토큰 초과 시 입력 요율 5배
