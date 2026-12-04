@@ -260,6 +260,49 @@ configure_language_setting() {
   echo "  language 설정 완료: $target_json"
 }
 
+configure_allow_setting() {
+  local target_json="$1"
+  local rule="$2"
+
+  mkdir -p "$(dirname "$target_json")"
+  if [ ! -f "$target_json" ]; then
+    echo "{}" > "$target_json"
+  fi
+
+  if command -v jq >/dev/null 2>&1; then
+    if jq -e --arg rule "$rule" '(.permissions.allow // []) | index($rule)' "$target_json" >/dev/null 2>&1; then
+      echo "  이미 설정됨: $target_json"
+      return 0
+    fi
+
+    local tmp
+    tmp="$(mktemp)"
+    if ! jq --arg rule "$rule" '.permissions.allow = ((.permissions.allow // []) + [$rule])' "$target_json" > "$tmp"; then
+      rm -f "$tmp"
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 허용 목록 설정을 건너뜁니다" >&2
+      return 0
+    fi
+    mv "$tmp" "$target_json"
+  elif command -v node >/dev/null 2>&1; then
+    if ! node -e '
+      const fs = require("fs");
+      const p = process.argv[1];
+      const d = JSON.parse(fs.readFileSync(p, "utf-8"));
+      d.permissions = d.permissions || {};
+      d.permissions.allow = d.permissions.allow || [];
+      if (!d.permissions.allow.includes(process.argv[2])) d.permissions.allow.push(process.argv[2]);
+      fs.writeFileSync(p, JSON.stringify(d, null, 2) + "\n", "utf-8");
+    ' "$target_json" "$rule" 2>/dev/null; then
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 허용 목록 설정을 건너뜁니다" >&2
+      return 0
+    fi
+  else
+    echo "  경고: jq 또는 node를 찾을 수 없어 $target_json 의 허용 목록 설정을 건너뜁니다" >&2
+    return 0
+  fi
+  echo "  허용 목록 설정 완료: $target_json"
+}
+
 if [ "$INSTALL_RULES" = true ]; then
   link_group "규칙" \
     "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.claude/CLAUDE.md"
@@ -306,4 +349,7 @@ fi
 if [ "$INSTALL_SCRIPTS" = true ]; then
   link_group "스크립트" \
     "$SCRIPT_DIR/scripts/delegate.py"$'\t'"$HOME/.claude/scripts/delegate.py"
+
+  echo "==> settings.json에 위임 스크립트 실행 허용 등록 중"
+  configure_allow_setting "$HOME/.claude/settings.json" "Bash(~/.claude/scripts/delegate.py *)"
 fi

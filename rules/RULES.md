@@ -166,7 +166,11 @@ Write every `rm` target as a full absolute path with no `cd` before it in the sa
 
 **In Claude Code, hand work whose input is large and whose result is short to `~/.claude/scripts/delegate.py`, which bills the Claude API credit instead of the Max plan usage.**
 
-- Delegate when the session would otherwise read a lot to bring back a little: summarizing long logs or documents, classifying or extracting from many files, a long write-up from a large source. Keep small reads and work that needs this session's tools in the session.
+- Before reading files or command output in order to digest them (summarize, classify, extract, compare, write up), measure first: `wc -c <paths>`. If the total is over 100 KB and the session does not need the raw text afterwards, delegate instead of reading. Section 9 does not apply: this step is mandated here, so run it without asking.
+- Explore subagents find things; `delegate.py` digests things already found. Unknown location or needs search tools: Explore (Section 11). Paths known: delegate. When an Explore agent returns a list of large files to digest, pass those paths to `delegate.py` rather than reading them.
+- Never delegate code this session is about to edit or debug, or anything where an exact line matters: read those directly. A delegated result is a summary, not evidence; verify any claim the change depends on by reading that part of the source.
+- Command output (logs, long diffs, test dumps) counts as input: redirect it to a scratchpad file, then pass the file with `--files`.
+- Results longer than a screen go to `--out`; read only the part needed.
 - Pick only the task type. The script fixes the model per type; never choose, mention, or override a model, and never rerun a weak result on another type to get a stronger model.
 - Usage: `~/.claude/scripts/delegate.py --task <type> --prompt "<instruction>" [--files <path...>] [--out <path>] [--batch]`
   - `extract`: summarizing, classifying, extracting, format conversion; simple bulk work
