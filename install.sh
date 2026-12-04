@@ -8,6 +8,7 @@ AUTO_CONFIRM=false
 INSTALL_RULES=true
 INSTALL_STATUSLINE=true
 INSTALL_SKILLS=true
+INSTALL_SCRIPTS=true
 
 show_help() {
   cat <<EOF
@@ -18,6 +19,7 @@ show_help() {
   --rules-only          규칙(RULES.md)만 링크
   --statusline-only     상태표시줄 스크립트만 링크
   --skills-only         스킬만 링크
+  --scripts-only        스크립트(delegate.py)만 링크
   -h, --help            도움말
 EOF
 }
@@ -32,18 +34,28 @@ while [[ $# -gt 0 ]]; do
       INSTALL_RULES=true
       INSTALL_STATUSLINE=false
       INSTALL_SKILLS=false
+      INSTALL_SCRIPTS=false
       shift
       ;;
     --statusline-only)
       INSTALL_RULES=false
       INSTALL_STATUSLINE=true
       INSTALL_SKILLS=false
+      INSTALL_SCRIPTS=false
       shift
       ;;
     --skills-only)
       INSTALL_RULES=false
       INSTALL_STATUSLINE=false
       INSTALL_SKILLS=true
+      INSTALL_SCRIPTS=false
+      shift
+      ;;
+    --scripts-only)
+      INSTALL_RULES=false
+      INSTALL_STATUSLINE=false
+      INSTALL_SKILLS=false
+      INSTALL_SCRIPTS=true
       shift
       ;;
     -h|--help)
@@ -308,4 +320,9 @@ if [ "$INSTALL_SKILLS" = true ]; then
   if [ "${#skill_pairs[@]}" -gt 0 ]; then
     link_group "스킬" "${skill_pairs[@]}"
   fi
+fi
+
+if [ "$INSTALL_SCRIPTS" = true ]; then
+  link_group "스크립트" \
+    "$SCRIPT_DIR/scripts/delegate.py"$'\t'"$HOME/.claude/scripts/delegate.py"
 fi

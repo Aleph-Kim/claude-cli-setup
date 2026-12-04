@@ -63,6 +63,27 @@ RunCat 연동 설정:
 - `mistake-response`: 실수를 지적받았을 때 `/mistake-response`로 호출하면 수정본만 내놓지 않고 실제 원인 설명과 재발 방지책을 먼저 제시해 검토받음
 - `artifact-style`: 새 아티팩트 페이지를 고정 컴포넌트 라이브러리로 생성, 페이지 JSON을 `build.py`가 형식 검사 후 HTML로 변환 (문서형, 목록형, 맞는 컴포넌트가 없으면 라이브러리에 추가)
 
+
+### 4. Scripts (`scripts/`)
+토큰이 많이 드는 작업을 Max 플랜 사용량 대신 Claude API 월간 크레딧으로 처리하는 위임 스크립트
+
+- 원본: `scripts/delegate.py`, 설치 경로: `~/.claude/scripts/delegate.py`
+- 사용법: `delegate.py --task <유형> --prompt "<지시>" [--files <경로...>] [--out <저장 경로>] [--batch]`
+- 작업 유형별 모델 고정, 실패나 낮은 품질에도 상위 모델 재시도 없음
+
+| 유형 | 모델 | 용도 |
+|---|---|---|
+| `extract` | `claude-haiku-5-5` | 요약, 분류, 추출, 형식 변환 같은 단순 대량 처리 |
+| `build` | `claude-opus-5-5` | 코드 생성, 데이터 분석, 글 작성, 대규모 리팩터링, 복잡한 시스템 설계 |
+| `research` | `claude-fable-5-2` | 다단계 심층 분석, 분석부터 완성 문서까지 이어지는 작업 |
+
+- `extract`: 요청당 프롬프트 10만 토큰 이하로 입력 분할 후 여러 번 호출 (초과 시 입력 요율 5배)
+- `--batch`: Batch API 제출로 50% 할인, 완료까지 대기 (보통 1시간 이내, 최대 24시간)
+- 실행에 [uv](https://docs.astral.sh/uv/) 필요, 첫 실행 시 `anthropic` SDK 자동 설치
+- API 키: 저장소 루트의 `.env.example`을 `.env`로 복사 후 `CREDIT_API_KEY` 입력
+  - `ANTHROPIC_API_KEY` 설정 금지 (설정 시 Claude Code 세션이 구독 대신 API 키로 인증)
+- 위임 규칙: `rules/RULES.md`의 16번 항목 (Claude Code 전용)
+
 ---
 
 ## 설치 및 배포
@@ -93,6 +114,7 @@ cd ai-cli-setup
 ./install.sh --rules-only       # 규칙(rules)만 배포
 ./install.sh --statusline-only  # 상태표시줄(statusline)만 배포
 ./install.sh --skills-only      # 스킬(skills)만 배포
+./install.sh --scripts-only     # 위임 스크립트(scripts)만 배포
 ```
 
 ## 새로운 설정 또는 스킬 추가

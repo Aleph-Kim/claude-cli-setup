@@ -162,3 +162,16 @@ Before writing a new untyped HTML page for Claude's Artifact tool, load the `art
 ## 15. Deletions Must Name Their Target
 
 Write every `rm` target as a full absolute path with no `cd` before it in the same command and no variable in the path (e.g. `rm -f /private/tmp/.../scratchpad/sheet/*`, not `cd $SP && rm -f sheet/*`). Claude Code's safety check cannot resolve relative or variable targets after a directory change and stops for approval even in auto mode, which blocks unattended sessions. When a folder only needs to be empty, make a new folder instead of deleting.
+
+## 16. Delegate Token-Heavy Work to the Claude API
+
+**In Claude Code, hand work whose input is large and whose result is short to `~/.claude/scripts/delegate.py`, which bills the Claude API credit instead of the Max plan usage.** Codex and AGY sessions skip this rule.
+
+- Delegate when the session would otherwise read a lot to bring back a little: summarizing long logs or documents, classifying or extracting from many files, a long write-up from a large source. Keep small reads and work that needs this session's tools in the session.
+- Pick only the task type. The script fixes the model per type; never choose, mention, or override a model, and never rerun a weak result on another type to get a stronger model.
+- Usage: `~/.claude/scripts/delegate.py --task <type> --prompt "<instruction>" [--files <path...>] [--out <path>] [--batch]`
+  - `extract`: summarizing, classifying, extracting, format conversion; simple bulk work
+  - `build`: code generation, data analysis, writing, large refactors, complex system design
+  - `research`: multi-step deep analysis, work that runs from analysis to a finished document
+- Only the result text comes back on stdout; with `--out` it is saved to the file and only the path is printed. Add `--batch` only for work that can wait (50% cheaper, can take up to 24 hours).
+- The key lives in the ai-cli-setup repository's root `.env` as `CREDIT_API_KEY`. Never set or export `ANTHROPIC_API_KEY` anywhere: Claude Code would then bill the session to the API key instead of the subscription.

@@ -1,0 +1,227 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["anthropic>=2.17,<3"]
+# ///
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import anthropic
+from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
+from anthropic.types.messages.batch_create_params import Request
+
+# ~/.claude/scripts의 링크를 따라가 저장소 루트의 .env 사용
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+# 작업 유형별 모델 고정 (실패해도 상위 모델 재시도 없음)
+TASKS = {
+    "extract": {"model": "claude-haiku-5-5", "effort": "low", "max_tokens": 16000},
+    "build": {"model": "claude-opus-5-5", "effort": "high", "max_tokens": 64000},
+    "research": {"model": "claude-fable-5-2", "effort": "high", "max_tokens": 64000},
+}
+
+# Haiku 5.5는 프롬프트 10만 토큰 초과 시 입력 요율 5배
+EXTRACT_LIMIT = 100_000
+# 분할 목표 크기 (한도 근처 재분할 반복 방지용 여유)
+CHUNK_TARGET = 80_000
+
+
+def load_key() -> str:
+    """
+    Claude Code 세션 인증과 섞이지 않도록 ANTHROPIC_API_KEY 대신 .env의 CREDIT_API_KEY만 사용
+    """
+    if ENV_PATH.is_file():
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition("=")
+            if sep and name.strip() == "CREDIT_API_KEY":
+                value = value.strip().strip("\"'")
+                if value:
+                    return value
+    sys.exit(f"CREDIT_API_KEY가 없습니다: {ENV_PATH} (.env.example 참고)")
+
+
+def split_text(text: str, max_chars: int) -> list[str]:
+    pieces, cur = [], ""
+    for line in text.splitlines(keepends=True):
+        # 한 줄이 한도보다 긴 경우 글자 단위 분할
+        while len(line) > max_chars:
+            if cur:
+                pieces.append(cur)
+                cur = ""
+            pieces.append(line[:max_chars])
+            line = line[max_chars:]
+        if len(cur) + len(line) > max_chars:
+            pieces.append(cur)
+            cur = ""
+        cur += line
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def pack(docs: list[tuple[str, str]], max_chars: int) -> list[list[str]]:
+    chunks, cur, size = [], [], 0
+    for path, text in docs:
+        pieces = split_text(text, max_chars)
+        for k, piece in enumerate(pieces, 1):
+            part = f' part="{k}/{len(pieces)}"' if len(pieces) > 1 else ""
+            block = f'<file path="{path}"{part}>\n{piece}\n</file>'
+            if cur and size + len(block) > max_chars:
+                chunks.append(cur)
+                cur, size = [], 0
+            cur.append(block)
+            size += len(block)
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def render(prompt: str, blocks: list[str], part: tuple[int, int] | None = None) -> str:
+    if part:
+        prompt += f"\n\n(전체 입력을 {part[1]}개로 나눈 것 중 {part[0]}번째 부분)"
+    # 긴 입력 뒤에 지시를 두는 편이 응답 품질이 좋음
+    return "\n\n".join([*blocks, prompt])
+
+
+def count(client: anthropic.Anthropic, model: str, text: str) -> int:
+    return client.messages.count_tokens(
+        model=model, messages=[{"role": "user", "content": text}]
+    ).input_tokens
+
+
+def plan_extract(client, model, prompt, docs) -> list[str]:
+    whole = render(prompt, [block for chunk in pack(docs, sys.maxsize) for block in chunk])
+    total = count(client, model, whole)
+    if total <= EXTRACT_LIMIT:
+        return [whole]
+    if not docs:
+        sys.exit(f"프롬프트만으로 {total} 토큰이라 나눌 파일 입력이 없습니다")
+
+    chars_per_token = len(whole) / total
+    max_chars = int(CHUNK_TARGET * chars_per_token) - len(prompt)
+    while True:
+        if max_chars <= 0:
+            sys.exit("지시문이 너무 길어 입력을 나눌 수 없습니다")
+        chunks = pack(docs, max_chars)
+        texts = [render(prompt, c, (i, len(chunks))) for i, c in enumerate(chunks, 1)]
+        worst = max(count(client, model, t) for t in texts)
+        if worst <= EXTRACT_LIMIT:
+            return texts
+        # 글자당 토큰 추정이 빗나간 만큼 줄여 재분할
+        max_chars = int(max_chars * CHUNK_TARGET / worst)
+
+
+def text_of(message, label: str) -> str:
+    if message.stop_reason in ("refusal", "max_tokens"):
+        print(f"경고: {label} 응답 중단 ({message.stop_reason})", file=sys.stderr)
+    return "".join(b.text for b in message.content if b.type == "text")
+
+
+def run_direct(client, cfg, texts: list[str]) -> list[str]:
+    outputs = []
+    for i, text in enumerate(texts, 1):
+        # 긴 출력의 HTTP 시간 초과 방지용 스트리밍
+        with client.messages.stream(
+            model=cfg["model"],
+            max_tokens=cfg["max_tokens"],
+            output_config={"effort": cfg["effort"]},
+            messages=[{"role": "user", "content": text}],
+        ) as stream:
+            outputs.append(text_of(stream.get_final_message(), f"부분 {i}"))
+    return outputs
+
+
+def run_batch(client, cfg, texts: list[str]) -> tuple[list[str], bool]:
+    batch = client.messages.batches.create(
+        requests=[
+            Request(
+                custom_id=f"part-{i}",
+                params=MessageCreateParamsNonStreaming(
+                    model=cfg["model"],
+                    max_tokens=cfg["max_tokens"],
+                    output_config={"effort": cfg["effort"]},
+                    messages=[{"role": "user", "content": text}],
+                ),
+            )
+            for i, text in enumerate(texts, 1)
+        ]
+    )
+    print(f"Batch 제출: {batch.id} (완료까지 대기, 최대 24시간)", file=sys.stderr)
+    while batch.processing_status != "ended":
+        time.sleep(30)
+        batch = client.messages.batches.retrieve(batch.id)
+
+    results = {}
+    for r in client.messages.batches.results(batch.id):
+        if r.result.type == "succeeded":
+            results[r.custom_id] = text_of(r.result.message, r.custom_id)
+
+    # 결과는 순서 없이 도착하므로 custom_id 기준 정렬, 실패분은 표시만 하고 재시도 없음
+    outputs, failed = [], False
+    for i in range(1, len(texts) + 1):
+        if f"part-{i}" in results:
+            outputs.append(results[f"part-{i}"])
+        else:
+            failed = True
+            outputs.append(f"[부분 {i} 처리 실패]")
+            print(f"오류: 부분 {i} 처리 실패", file=sys.stderr)
+    return outputs, failed
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="토큰이 많이 드는 작업을 Claude API 크레딧으로 위임")
+    parser.add_argument("--task", required=True, choices=TASKS)
+    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--files", nargs="+", default=[])
+    parser.add_argument("--out")
+    parser.add_argument("--batch", action="store_true")
+    args = parser.parse_args()
+
+    docs = []
+    for f in args.files:
+        path = Path(f).expanduser()
+        if not path.is_file():
+            sys.exit(f"파일을 찾을 수 없습니다: {f}")
+        docs.append((f, path.read_text(encoding="utf-8", errors="replace")))
+
+    cfg = TASKS[args.task]
+    client = anthropic.Anthropic(api_key=load_key())
+    failed = False
+    try:
+        if args.task == "extract":
+            texts = plan_extract(client, cfg["model"], args.prompt, docs)
+        else:
+            texts = [render(args.prompt, pack(docs, sys.maxsize)[0] if docs else [])]
+        if args.batch:
+            outputs, failed = run_batch(client, cfg, texts)
+        else:
+            outputs = run_direct(client, cfg, texts)
+    except anthropic.AuthenticationError:
+        sys.exit(f"API 키 인증 실패: {ENV_PATH}의 CREDIT_API_KEY 확인 필요")
+    except anthropic.RateLimitError as e:
+        sys.exit(f"요청 한도 초과: {e.message}")
+    except anthropic.APIStatusError as e:
+        sys.exit(f"API 오류 ({e.status_code}): {e.message}")
+    except anthropic.APIConnectionError:
+        sys.exit("네트워크 연결 실패")
+
+    if len(outputs) == 1:
+        result = outputs[0]
+    else:
+        result = "\n\n".join(f"## 부분 {i}/{len(outputs)}\n\n{o}" for i, o in enumerate(outputs, 1))
+
+    if args.out:
+        out = Path(args.out).expanduser().resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(result, encoding="utf-8")
+        print(out)
+    else:
+        print(result)
+    if failed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
