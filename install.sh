@@ -209,11 +209,55 @@ configure_statusline_setting() {
   echo "  statusLine 설정 완료: $target_json"
 }
 
+configure_language_setting() {
+  local target_json="$1"
+  local language="$2"
+
+  mkdir -p "$(dirname "$target_json")"
+  if [ ! -f "$target_json" ]; then
+    echo "{}" > "$target_json"
+  fi
+
+  if command -v jq >/dev/null 2>&1; then
+    if [ "$(jq -r '.language // empty' "$target_json" 2>/dev/null || true)" = "$language" ]; then
+      echo "  이미 설정됨: $target_json"
+      return 0
+    fi
+
+    local tmp
+    tmp="$(mktemp)"
+    if ! jq --arg language "$language" '.language = $language' "$target_json" > "$tmp"; then
+      rm -f "$tmp"
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 language 설정을 건너뜁니다" >&2
+      return 0
+    fi
+    mv "$tmp" "$target_json"
+  elif command -v node >/dev/null 2>&1; then
+    if ! node -e '
+      const fs = require("fs");
+      const p = process.argv[1];
+      const d = JSON.parse(fs.readFileSync(p, "utf-8"));
+      d.language = process.argv[2];
+      fs.writeFileSync(p, JSON.stringify(d, null, 2) + "\n", "utf-8");
+    ' "$target_json" "$language" 2>/dev/null; then
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 language 설정을 건너뜁니다" >&2
+      return 0
+    fi
+  else
+    echo "  경고: jq 또는 node를 찾을 수 없어 $target_json 의 language 설정을 건너뜁니다" >&2
+    return 0
+  fi
+  echo "  language 설정 완료: $target_json"
+}
+
 if [ "$INSTALL_RULES" = true ]; then
   link_group "규칙" \
     "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.claude/CLAUDE.md" \
     "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.gemini/GEMINI.md" \
     "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.codex/AGENTS.md"
+
+  echo "==> settings.json에 응답 언어 설정 등록 중"
+  configure_language_setting "$HOME/.claude/settings.json" "korean"
 fi
 
 if [ "$INSTALL_STATUSLINE" = true ]; then

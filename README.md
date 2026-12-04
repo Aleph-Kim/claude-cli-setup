@@ -10,6 +10,7 @@ AI 에이전트의 공통 행동 지침과 원칙을 단일 원본 파일로 관
 - 원본: `rules/RULES.md`
 - 배포: `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`로 심볼릭 링크 연결
 - Think Before Coding, Simplicity First, Surgical Changes, 한국어 응답 원칙 등 포함
+- Claude Code 응답 언어: `~/.claude/settings.json`에 `"language": "korean"` 등록
 
 ### 2. Statusline (`statusline/`)
 터미널 하단의 모델명, 5시간 및 주간 사용량, 초기화 시각 표시
