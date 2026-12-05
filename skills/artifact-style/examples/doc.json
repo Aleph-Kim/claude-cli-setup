@@ -224,6 +224,152 @@
           ]
         }
       ]
+    },
+    {
+      "id": "viz",
+      "nav": "그림",
+      "eyebrow": "새 시각화 부품 5개",
+      "title": "시각화 부품",
+      "blocks": [
+        {
+          "type": "poll",
+          "title": "찬반 여론조사",
+          "items": [
+            {
+              "label": "조사 A",
+              "note": "질문 한 줄",
+              "yes": 44,
+              "no": 37
+            },
+            {
+              "label": "조사 B",
+              "yes": null,
+              "no": 57.6
+            }
+          ]
+        },
+        {
+          "type": "bars",
+          "title": "영상 조회수",
+          "items": [
+            {
+              "label": "영상 하나",
+              "value": 69805,
+              "show": "6.9만"
+            },
+            {
+              "label": "영상 둘",
+              "value": 10813,
+              "show": "1.1만"
+            }
+          ]
+        },
+        {
+          "type": "timeline",
+          "title": "일정",
+          "items": [
+            {
+              "date": "11/6",
+              "label": "지난 일"
+            },
+            {
+              "date": "12/5",
+              "label": "오늘",
+              "state": "now"
+            },
+            {
+              "date": "12/20",
+              "label": "예정",
+              "state": "plan"
+            }
+          ]
+        },
+        {
+          "type": "scatter",
+          "title": "두 기준 점 지도",
+          "x": {
+            "label": "가로 기준",
+            "min": 0,
+            "max": 60
+          },
+          "y": {
+            "label": "세로 기준",
+            "min": 1000,
+            "max": 300000,
+            "log": true
+          },
+          "zone": {
+            "x0": 0,
+            "x1": 15,
+            "y0": 20000,
+            "y1": 300000,
+            "label": "좋은 자리"
+          },
+          "items": [
+            {
+              "label": "강조 점",
+              "x": 7,
+              "y": 69805,
+              "tone": "accent"
+            },
+            {
+              "label": "보통 점",
+              "x": 40,
+              "y": 20000
+            },
+            {
+              "label": "흐린 점",
+              "x": 55,
+              "y": 3000,
+              "tone": "muted"
+            }
+          ]
+        },
+        {
+          "type": "signals",
+          "title": "신호등 비교",
+          "columns": [
+            "기준 하나",
+            "기준 둘"
+          ],
+          "rows": [
+            {
+              "name": "후보 A",
+              "cells": [
+                {
+                  "level": "good",
+                  "text": "좋은 근거"
+                },
+                {
+                  "level": "mid",
+                  "text": "보통"
+                }
+              ],
+              "result": {
+                "tag": "ok",
+                "text": "추천"
+              }
+            },
+            {
+              "name": "후보 B",
+              "cells": [
+                {
+                  "level": "bad",
+                  "text": "나쁜 근거"
+                },
+                {
+                  "level": "none",
+                  "text": "못 찾음"
+                }
+              ],
+              "result": {
+                "tag": "chk",
+                "text": "보류"
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "footer": [

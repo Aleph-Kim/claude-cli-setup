@@ -85,6 +85,11 @@ description: The user's fixed component library for Artifact pages (Korean readi
 | `copy` | 복사 버튼 달린 문장 | `items` 1~10개 {`label` 40자, `text` 300자} |
 | `audio` | 소리 샘플 재생 | `items` 1~12개 {`label` 40자, `note` 선택 80자, `src` 페이지 JSON 기준 mp3 600KB 이하 경로} |
 | `videos` | 나란히 보는 짧은 영상 (시안 비교) | `items` 1~6개 {`src` 페이지 기준 상대 경로 mp4·webm, `caption` 60자} |
+| `poll` | 두 쪽으로 갈리는 비율 (찬반 여론조사) | `items` 1~6개 {`label` 30자, `yes`, `no` 0~100 또는 모르면 null, `note` 선택 40자} / `left`, `right` 선택 6자(기본 찬성, 반대) / `title` 선택 30자. 가운데 남는 몫은 빗금, 점선이 50% |
+| `bars` | 크기 견주기 가로 막대 (조회수, 금액) | `items` 2~10개 {`label` 80자, `value` 0 이상 숫자, `show` 선택 10자(보이는 값)} / `title` 선택 30자 |
+| `timeline` | 가로 일정선 | `items` 2~8개 {`date` 10자, `label` 24자, `state` done, now, plan} / `title` 선택 30자. 칸은 같은 간격 |
+| `scatter` | 두 기준 점 지도 | `x`, `y` {`label` 30자, `min`, `max`, y만 `log` 선택} / `items` 2~12개 {`label` 14자, `x`, `y`, `tone` accent, fg, muted} / `zone` 선택 {`x0`, `x1`, `y0`, `y1`, `label` 20자} / `title` 선택 30자. 강조(accent)는 한두 점만 |
+| `signals` | 신호등 비교표 (후보를 기준 몇 개로 견주기) | `columns` 1~4개 12자 / `rows` 1~8줄 {`name` 20자, `cells` 열 수만큼 {`level` good, mid, bad, none / `text` 12자}, `result` {`tag` ok, chk, no / `text` 12자}} / `title` 선택 30자 |
 
 ## 목록형 (`"layout": "catalog"`)
 

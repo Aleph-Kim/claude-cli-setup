@@ -2,6 +2,7 @@
 import argparse
 import base64
 import html
+import math
 import json
 import re
 import sys
@@ -274,10 +275,166 @@ def b_videos(b, p, ctx):
     return f'<div class="videos">{figs}</div>'
 
 
+def num(v, path, lo=None, hi=None, null=False):
+    if v is None and null:
+        return None
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or (lo is not None and v < lo) or (hi is not None and v > hi):
+        rng = f"{'' if lo is None else lo}~{'' if hi is None else hi}"
+        fail(path, f"숫자({rng})여야 함" + (", 모르면 null" if null else ""))
+        return 0
+    return v
+
+
+# 그림 위 작은 제목(무엇을 보여 주는 그림인지 한 줄). 새 시각화 부품만 씀
+def viz(b, p, inner):
+    if "title" not in b:
+        return inner
+    return f'<div class="viz"><h4 class="viz-t">{text(b["title"], p + ".title", 30)}</h4>{inner}</div>'
+
+
+# 찬반처럼 두 쪽으로 갈리는 비율. 가운데 남는 몫(유보, 모름, 못 본 숫자)은 빗금, 점선이 50%
+def b_poll(b, p, ctx):
+    keys(b, p, ["items"], ["left", "right", "title"])
+    left = raw(b.get("left", "찬성"), p + ".left", 6)
+    right = raw(b.get("right", "반대"), p + ".right", 6)
+    rows = []
+    for i, it in enumerate(items(b.get("items"), p + ".items", 1, 6)):
+        q = f"{p}.items[{i}]"
+        it = keys(it, q, ["label", "yes", "no"], ["note"])
+        y = num(it.get("yes"), q + ".yes", 0, 100, null=True)
+        n = num(it.get("no"), q + ".no", 0, 100, null=True)
+        if (y or 0) + (n or 0) > 100:
+            fail(q, "두 쪽 합이 100을 넘음")
+        note = f'<small>{text(it["note"], q + ".note", 40)}</small>' if "note" in it else ""
+        show = lambda v: "못 봄" if v is None else f"{v:g}"
+        aria = f"{left} {show(y)}, {right} {show(n)}"
+        # 0인 칸은 그리지 않음 (남은 틈과 둥근 모서리가 끊겨 보임)
+        seg = (f'<i class="y" style="width:{y:g}%"></i>' if y else "") + ('<i class="r"></i>' if (y or 0) + (n or 0) < 100 else "") + (f'<i class="n" style="width:{n:g}%"></i>' if n else "")
+        rows.append(f'<div class="poll-row"><div class="poll-head"><b>{text(it.get("label"), q + ".label", 30)}</b>{note}</div>'
+                    f'<div class="poll-bar" role="img" aria-label="{html.escape(plain(it.get("label") or ""))}: {aria}" title="{aria}">'
+                    f'{seg}<span class="poll-mid"></span></div>'
+                    f'<div class="poll-nums"><span>{left} <b>{show(y)}</b></span><span>{right} <b>{show(n)}</b></span></div></div>')
+    key = f'<div class="poll-key"><span><i class="y"></i>{left}</span><span><i class="r"></i>그 밖(유보, 모름, 못 본 숫자)</span><span><i class="n"></i>{right}</span><span><i class="m"></i>50%</span></div>'
+    return viz(b, p, f'<div class="poll">{"".join(rows)}{key}</div>')
+
+
+# 크기를 견주는 가로 막대. 막대 길이는 가장 큰 값 기준, 클래스는 목록형 .bar-row와 겹치지 않게 vbar
+def b_bars(b, p, ctx):
+    keys(b, p, ["items"], ["title"])
+    its = items(b.get("items"), p + ".items", 2, 10)
+    vals = [num(it.get("value") if isinstance(it, dict) else None, f"{p}.items[{i}].value", 0) for i, it in enumerate(its)]
+    top = max(vals + [0]) or 1
+    out = []
+    for i, it in enumerate(its):
+        q = f"{p}.items[{i}]"
+        it = keys(it, q, ["label", "value"], ["show"])
+        shown = text(it["show"], q + ".show", 10) if "show" in it else html.escape(f"{vals[i]:,g}")
+        out.append(f'<div class="vbar-row"><span class="vbar-label">{text(it.get("label"), q + ".label", 80)}</span>'
+                   f'<div class="vbar-track" role="img" aria-label="{html.escape(plain(it.get("label") or ""))}: {html.escape(plain(it.get("show") or f"{vals[i]:g}"))}"><i style="width:{(max(vals[i] / top * 100, 1) if vals[i] > 0 else 0):.1f}%"></i></div><b class="vbar-v">{shown}</b></div>')
+    return viz(b, p, f'<div class="vbars">{"".join(out)}</div>')
+
+
+# 가로 일정선. 칸은 같은 간격(날짜 간격 아님), state는 done(일어난 일), now(지금), plan(예정)
+def b_timeline(b, p, ctx):
+    keys(b, p, ["items"], ["title"])
+    lis = []
+    for i, it in enumerate(items(b.get("items"), p + ".items", 2, 8)):
+        q = f"{p}.items[{i}]"
+        it = keys(it, q, ["date", "label"], ["state"])
+        st = choice(it.get("state", "done"), q + ".state", ["done", "now", "plan"])
+        lis.append(f'<li class="{st}"><i></i><b>{text(it.get("date"), q + ".date", 10)}</b><span>{text(it.get("label"), q + ".label", 24)}</span></li>')
+    key = '<div class="tl-key"><span><i class="done"></i>일어난 일</span><span><i class="now"></i>지금</span><span><i class="plan"></i>예정</span></div>'
+    return viz(b, p, f'<div class="tl-wrap"><ol class="tl">{"".join(lis)}</ol>{key}</div>')
+
+
+def _tick(v):
+    if v >= 10000:
+        return f"{v / 10000:g}만"
+    if v >= 1000:
+        return f"{v / 1000:g}천"
+    return f"{v:g}"
+
+
+# 두 기준으로 놓는 점 지도. 점 이름은 짧게, 강조(accent)는 한두 점만
+def b_scatter(b, p, ctx):
+    keys(b, p, ["x", "y", "items"], ["zone", "title"])
+    ax = keys(b.get("x"), p + ".x", ["label", "min", "max"])
+    ay = keys(b.get("y"), p + ".y", ["label", "min", "max"], ["log"])
+    xl, yl = text(ax.get("label"), p + ".x.label", 30), text(ay.get("label"), p + ".y.label", 30)
+    x0, x1 = num(ax.get("min"), p + ".x.min"), num(ax.get("max"), p + ".x.max")
+    y0, y1 = num(ay.get("min"), p + ".y.min"), num(ay.get("max"), p + ".y.max")
+    log = ay.get("log") is True
+    if x1 <= x0 or y1 <= y0 or (log and y0 <= 0):
+        fail(p, "min이 max보다 작아야 함(log는 0보다 큰 min)")
+        x0, x1, y0, y1, log = 0, 1, 0, 1, False
+    W, H, L, R, T, B = 680, 340, 66, 24, 14, 46
+    pw, ph = W - L - R, H - T - B
+    fy = (lambda v: math.log10(v)) if log else (lambda v: v)
+    X = lambda v: L + (min(max(v, x0), x1) - x0) / (x1 - x0) * pw
+    Y = lambda v: T + ph - (fy(min(max(v, y0), y1)) - fy(y0)) / (fy(y1) - fy(y0)) * ph
+    g = []
+    if "zone" in b:
+        z = keys(b["zone"], p + ".zone", ["x0", "x1", "y0", "y1", "label"])
+        zx0, zx1, zy0, zy1 = (num(z.get(k), f"{p}.zone.{k}") for k in ("x0", "x1", "y0", "y1"))
+        if log and min(zy0, zy1) <= 0:
+            fail(p + ".zone", "log 축의 y는 0보다 커야 함")
+            zy0, zy1 = y0, y1
+        g.append(f'<rect class="sc-zone" x="{X(zx0):.1f}" y="{Y(zy1):.1f}" width="{X(zx1) - X(zx0):.1f}" height="{Y(zy0) - Y(zy1):.1f}" rx="8"/>'
+                 f'<text class="sc-zl" x="{X(zx0) + 8:.1f}" y="{Y(zy1) + 18:.1f}">{html.escape(plain(z.get("label") or ""))}</text>')
+        text(z.get("label"), p + ".zone.label", 20)
+    yt = [10 ** k for k in range(math.ceil(math.log10(y0)), math.floor(math.log10(y1)) + 1)] if log else [y0 + (y1 - y0) * k / 4 for k in range(5)]
+    for v in yt:
+        g.append(f'<line class="sc-grid" x1="{L}" x2="{L + pw}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text class="sc-ax" x="{L - 8}" y="{Y(v) + 4:.1f}" text-anchor="end">{_tick(v)}</text>')
+    for k in range(5):
+        v = x0 + (x1 - x0) * k / 4
+        g.append(f'<line class="sc-grid" x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{T + ph}"/><text class="sc-ax" x="{X(v):.1f}" y="{T + ph + 16}" text-anchor="middle">{_tick(v)}</text>')
+    g.append(f'<text class="sc-ax" x="{L + pw / 2}" y="{H - 6}" text-anchor="middle">{html.escape(plain(ax.get("label") or ""))}</text>')
+    g.append(f'<text class="sc-ax" x="14" y="{T + ph / 2}" text-anchor="middle" transform="rotate(-90 14 {T + ph / 2})">{html.escape(plain(ay.get("label") or ""))}</text>')
+    for i, it in enumerate(items(b.get("items"), p + ".items", 2, 12)):
+        q = f"{p}.items[{i}]"
+        it = keys(it, q, ["label", "x", "y"], ["tone"])
+        tone = choice(it.get("tone", "fg"), q + ".tone", ["accent", "fg", "muted"])
+        vx, vy = num(it.get("x"), q + ".x"), num(it.get("y"), q + ".y")
+        if log and vy <= 0:
+            fail(q + ".y", "log 축은 0보다 커야 함")
+            vy = y0
+        lab = html.escape(plain(it.get("label") or ""))
+        text(it.get("label"), q + ".label", 14)
+        cx, cy = X(vx), Y(vy)
+        right = cx > L + pw * 0.78
+        g.append(f'<g class="sc-pt {tone}"><title>{lab}: {html.escape(f"{vx:g}")}, {html.escape(_tick(vy) if log else f"{vy:g}")}</title>'
+                 f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="7"/><text x="{cx + (-12 if right else 12):.1f}" y="{cy + 4:.1f}" text-anchor="{"end" if right else "start"}">{lab}</text></g>')
+    return viz(b, p, f'<div class="sc"><svg viewBox="0 0 {W} {H}" role="img" aria-label="{xl and html.escape(plain(ax.get("label")))} 대 {html.escape(plain(ay.get("label") or ""))}">{"".join(g)}</svg></div>')
+
+
+# 신호등 비교표: 줄마다 후보, 칸마다 기준. 큰 점(✓ 좋음, △ 보통, ✕ 나쁨, ? 모름)과 짧은 말, 끝 칸은 결론 태그
+def b_signals(b, p, ctx):
+    keys(b, p, ["columns", "rows"], ["title"])
+    cols = items(b.get("columns"), p + ".columns", 1, 4)
+    head = "<th></th>" + "".join(f"<th>{text(c, f'{p}.columns[{i}]', 12)}</th>" for i, c in enumerate(cols)) + "<th>결론</th>"
+    mark = {"good": "✓", "mid": "△", "bad": "✕", "none": "?"}
+    rows = []
+    for r, row in enumerate(items(b.get("rows"), p + ".rows", 1, 8)):
+        q = f"{p}.rows[{r}]"
+        row = keys(row, q, ["name", "cells", "result"])
+        cells = items(row.get("cells"), q + ".cells", len(cols), len(cols))
+        tds = ""
+        for i, c in enumerate(cells):
+            c = keys(c, f"{q}.cells[{i}]", ["level", "text"])
+            lv = choice(c.get("level"), f"{q}.cells[{i}].level", list(mark))
+            tds += f'<td><span class="sig {lv}" aria-hidden="true">{mark[lv]}</span><small>{text(c.get("text"), f"{q}.cells[{i}].text", 12)}</small></td>'
+        res = keys(row.get("result"), q + ".result", ["tag", "text"])
+        tag = choice(res.get("tag"), q + ".result.tag", ["ok", "chk", "no"])
+        rows.append(f'<tr><th scope="row">{text(row.get("name"), q + ".name", 20)}</th>{tds}<td><span class="tag {tag}">{text(res.get("text"), q + ".result.text", 12)}</span></td></tr>')
+    key = '<div class="sig-key"><span><i class="sig good">✓</i>좋음</span><span><i class="sig mid">△</i>보통</span><span><i class="sig bad">✕</i>나쁨</span><span><i class="sig none">?</i>아직 모름</span></div>'
+    return viz(b, p, f'<div class="tbl"><table class="sig-t"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{key}')
+
+
 BLOCKS = {
     "answer": b_answer, "text": b_text, "note": b_note, "points": b_points, "box": b_box, "details": b_details,
     "nums": b_nums, "steps": b_steps, "formula": b_formula, "table": b_table, "rank": b_rank,
     "code": b_code, "checklist": b_checklist, "copy": b_copy, "meter": b_meter, "audio": b_audio, "videos": b_videos,
+    "poll": b_poll, "bars": b_bars, "timeline": b_timeline, "scatter": b_scatter, "signals": b_signals,
 }
 
 

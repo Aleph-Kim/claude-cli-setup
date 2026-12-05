@@ -113,6 +113,69 @@ pre code{background:none;padding:0;font-size:inherit}
 .copy-btn{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:4px 12px;cursor:pointer;white-space:nowrap}
 .copy-btn:hover{border-color:var(--accent);color:var(--accent)}
 
+.viz{display:flex;flex-direction:column;gap:10px}
+.viz-t{font-size:16px;font-weight:700;margin:0}
+/* 신호등 비교표: 점은 좋음 초록, 보통 노랑, 나쁨 강조색, 모름 점선 */
+.sig-t th[scope=row]{background:none;vertical-align:middle;font-size:15px;white-space:normal;min-width:120px}
+.sig-t thead th{text-align:center}
+.sig-t td{text-align:center;vertical-align:middle}
+.sig-t td small{display:block;font-size:13px;color:var(--muted);margin-top:4px;line-height:1.3}
+.sig{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:17px;font-weight:700;font-style:normal;color:var(--card)}
+.sig.good{background:var(--good)} .sig.mid{background:var(--warn)} .sig.bad{background:var(--accent)}
+.sig.none{background:var(--card);color:var(--muted);border:2px dashed var(--muted)}
+.sig-key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.sig-key .sig{width:20px;height:20px;font-size:11px;margin-right:5px;vertical-align:-5px}
+/* 찬반 막대: 왼쪽 쪽은 글자색, 오른쪽 쪽은 흐린 글자색, 가운데 남는 몫은 빗금, 50% 선만 강조색 */
+.poll{display:flex;flex-direction:column;gap:16px}
+.poll-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:15px}
+.poll-head small{color:var(--muted);font-size:13px}
+.poll-bar{position:relative;display:flex;gap:2px;height:20px;margin:6px 0 4px}
+.poll-bar i{display:block;height:100%}
+.poll-bar .y{background:var(--fg);border-radius:6px 0 0 6px}
+.poll-bar .r{flex:1;background:repeating-linear-gradient(135deg,var(--soft) 0 5px,var(--line) 5px 10px)}
+.poll-bar .n{background:var(--muted);border-radius:0 6px 6px 0}
+.poll-mid{position:absolute;left:50%;top:-5px;bottom:-5px;border-left:2px dashed var(--accent)}
+.poll-nums{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.poll-nums b{color:var(--fg);font-size:17px;font-variant-numeric:tabular-nums}
+.poll-key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.poll-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.poll-key .y{background:var(--fg)} .poll-key .n{background:var(--muted)}
+.poll-key .r{background:repeating-linear-gradient(135deg,var(--soft) 0 3px,var(--line) 3px 6px)}
+.poll-key .m{width:0;height:14px;border-left:2px dashed var(--accent);border-radius:0}
+/* 가로 막대: 이름 한 줄, 그 아래 막대와 값 */
+.vbars{display:flex;flex-direction:column;gap:12px}
+.vbar-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.vbar-label{grid-column:1/-1;font-size:14px;line-height:1.5}
+.vbar-track{height:14px;background:var(--soft);border-radius:99px;overflow:hidden}
+.vbar-track i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.vbar-v{font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
+/* 가로 일정선: 같은 간격 칸, 좁으면 옆으로 밀어 봄 */
+.tl-wrap{display:flex;flex-direction:column;gap:8px}
+.tl{list-style:none;margin:0;padding:0 0 4px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(92px,1fr);overflow-x:auto}
+.tl li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:0 4px;font-size:13px;line-height:1.45}
+.tl li::before{content:"";position:absolute;top:10px;left:0;right:0;height:3px;background:var(--line)}
+.tl li:first-child::before{left:50%} .tl li:last-child::before{right:50%}
+.tl li i{position:relative;width:22px;height:22px;border-radius:50%;background:var(--fg);border:4px solid var(--card);margin-bottom:4px}
+.tl li.now i{background:var(--card);border:5px solid var(--accent)}
+.tl li.plan i{background:var(--card);border:2px dashed var(--muted)}
+.tl li b{font-size:14px;font-variant-numeric:tabular-nums}
+.tl li.plan b,.tl li.plan span{color:var(--muted)}
+.tl li.now b{color:var(--accent)}
+.tl-key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.tl-key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--fg)}
+.tl-key i.now{background:var(--card);border:3px solid var(--accent)} .tl-key i.plan{background:var(--card);border:2px dashed var(--muted)}
+/* 두 기준 점 지도 */
+.sc{border:1px solid var(--line);border-radius:12px;padding:8px;overflow-x:auto}
+.sc svg{display:block;width:100%;min-width:480px;height:auto;font-family:var(--body)}
+.sc-grid{stroke:var(--line);stroke-width:1}
+.sc-ax{fill:var(--muted);font-size:12px}
+.sc-zone{fill:var(--good-soft)}
+.sc-zl{fill:var(--good);font-size:13px;font-weight:700}
+.sc-pt circle{fill:var(--fg);stroke:var(--card);stroke-width:2}
+.sc-pt text{fill:var(--fg);font-size:13px;font-weight:700}
+.sc-pt.accent circle{fill:var(--accent)} .sc-pt.accent text{fill:var(--accent)}
+.sc-pt.muted circle{fill:var(--card);stroke:var(--muted);stroke-width:2} .sc-pt.muted text{fill:var(--muted);font-weight:400}
+
 /* 목록형 */
 .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -192,6 +255,11 @@ footer a{color:inherit}
 .audio-item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .audio-item small{color:var(--muted);font-size:13px;line-height:1.5}
 .audio-item audio{width:100%;height:36px}
+
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.videos figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.videos video{display:block;width:100%;background:var(--line)}
+.videos figcaption{padding:8px 10px;font-size:14px}
 </style>
 
 <div class="wrap">
