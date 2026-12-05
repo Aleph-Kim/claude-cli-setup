@@ -1,9 +1,11 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["anthropic>=2.17,<3"]
+# dependencies = ["anthropic>=2.17,<3", "pillow>=11"]
 # ///
 import argparse
+import base64
+import io
 import sys
 import time
 from pathlib import Path
@@ -11,6 +13,7 @@ from pathlib import Path
 import anthropic
 from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
 from anthropic.types.messages.batch_create_params import Request
+from PIL import Image
 
 # ~/.claude/scripts의 링크를 따라가 저장소 루트의 .env 사용
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
@@ -28,6 +31,11 @@ EXTRACT_LIMIT = 100_000
 CHUNK_TARGET = 80_000
 # 서버 도구 반복이 길어 pause_turn으로 멈췄을 때 이어서 요청하는 횟수 상한
 MAX_CONTINUATIONS = 5
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+# 모델이 처리하는 최대 긴 변 (넘는 이미지는 줄여서 전송, 8000px과 20장 초과 요청의 3000px 거절 방지)
+MAX_EDGE = 2576
+# API 요청당 이미지 장수 한도
+MAX_IMAGES = 600
 
 
 def load_key() -> str:
@@ -103,7 +111,28 @@ def render(prompt: str, blocks: list[str], part: tuple[int, int] | None = None) 
     return "\n\n".join([*blocks, prompt])
 
 
-def count(client: anthropic.Anthropic, model: str, text: str, tools: list[dict]) -> int:
+def image_blocks(label: str, path: Path) -> list[dict]:
+    raw = path.read_bytes()
+    with Image.open(path) as img:
+        if max(img.size) > MAX_EDGE:
+            fmt = img.format
+            img.thumbnail((MAX_EDGE, MAX_EDGE))
+            buf = io.BytesIO()
+            img.save(buf, format=fmt)
+            raw = buf.getvalue()
+    data = base64.standard_b64encode(raw).decode()
+    # 결과에서 이미지를 파일 경로로 가리킬 수 있도록 경로 표시를 이미지 앞에 배치
+    return [
+        {"type": "text", "text": f'<image path="{label}"/>'},
+        {"type": "image", "source": {"type": "base64", "media_type": IMAGE_TYPES[path.suffix.lower()], "data": data}},
+    ]
+
+
+def attach(images: list[list[dict]], text: str) -> list[dict]:
+    return [block for blocks in images for block in blocks] + [{"type": "text", "text": text}]
+
+
+def count(client: anthropic.Anthropic, model: str, text: str | list[dict], tools: list[dict]) -> int:
     return client.messages.count_tokens(
         model=model, messages=[{"role": "user", "content": text}], **({"tools": tools} if tools else {})
     ).input_tokens
@@ -131,6 +160,33 @@ def plan_extract(client, model, prompt, docs, tools, reserve: int) -> list[str]:
             return texts
         # 글자당 토큰 추정이 빗나간 만큼 줄여 재분할
         max_chars = int(max_chars * target / worst)
+
+
+def plan_images(client, model, prompt, docs, images, tools, reserve: int) -> list[list[dict]]:
+    """
+    이미지를 토큰 한도와 장수 한도 안에서 묶음별로 나누고, 글자 파일은 묶음마다 함께 전달
+    """
+    target = CHUNK_TARGET - reserve
+    blocks = [block for chunk in pack(docs, sys.maxsize) for block in chunk]
+    base = count(client, model, render(prompt, blocks), tools)
+    if base > target:
+        sys.exit("이미지와 함께 넘기는 글자 입력이 너무 커 나눌 수 없습니다 (글자 파일은 따로 위임)")
+
+    # 해상도별로 다른 이미지 토큰을 장마다 측정
+    empty = count(client, model, [{"type": "text", "text": "."}], [])
+    groups, cur, size = [], [], base
+    for image in images:
+        cost = count(client, model, image + [{"type": "text", "text": "."}], []) - empty
+        if cur and (size + cost > target or len(cur) == MAX_IMAGES):
+            groups.append(cur)
+            cur, size = [], base
+        cur.append(image)
+        size += cost
+    groups.append(cur)
+
+    if len(groups) == 1:
+        return [attach(groups[0], render(prompt, blocks))]
+    return [attach(g, render(prompt, blocks, (i, len(groups)))) for i, g in enumerate(groups, 1)]
 
 
 def text_of(message, label: str) -> str:
@@ -215,12 +271,15 @@ def main() -> None:
     parser.add_argument("--web", action="store_true", help="프롬프트와 파일 속 URL, 읽은 페이지의 링크 읽기 허용")
     args = parser.parse_args()
 
-    docs = []
+    docs, images = [], []
     for f in args.files:
         path = Path(f).expanduser()
         if not path.is_file():
             sys.exit(f"파일을 찾을 수 없습니다: {f}")
-        docs.append((f, path.read_text(encoding="utf-8", errors="replace")))
+        if path.suffix.lower() in IMAGE_TYPES:
+            images.append(image_blocks(f, path))
+        else:
+            docs.append((f, path.read_text(encoding="utf-8", errors="replace")))
 
     cfg = TASKS[args.task]
     tools = web_tools(args.task, cfg) if args.web else []
@@ -229,9 +288,14 @@ def main() -> None:
     try:
         if args.task == "extract":
             reserve = cfg["fetch_uses"] * cfg["fetch_tokens"] if args.web else 0
-            texts = plan_extract(client, cfg["model"], args.prompt, docs, tools, reserve)
+            if images:
+                texts = plan_images(client, cfg["model"], args.prompt, docs, images, tools, reserve)
+            else:
+                texts = plan_extract(client, cfg["model"], args.prompt, docs, tools, reserve)
         else:
             texts = [render(args.prompt, pack(docs, sys.maxsize)[0] if docs else [])]
+            if images:
+                texts = [attach(images, texts[0])]
         if args.batch:
             outputs, failed = run_batch(client, cfg, texts, tools)
         else:
