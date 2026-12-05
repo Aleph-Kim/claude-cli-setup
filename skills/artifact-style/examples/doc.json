@@ -57,6 +57,19 @@
               "text": "회색 보충 문단. 출처나 단서를 한마디로."
             }
           ]
+        },
+        {
+          "type": "videos",
+          "items": [
+            {
+              "src": "media/a.mp4",
+              "caption": "시안 A"
+            },
+            {
+              "src": "media/b.mp4",
+              "caption": "시안 B"
+            }
+          ]
         }
       ]
     },

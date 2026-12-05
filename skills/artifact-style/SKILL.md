@@ -84,6 +84,7 @@ description: The user's fixed component library for Artifact pages (Korean readi
 | `checklist` | 체크하는 할 일 | `items` 1~5개 100자 (체크 상태는 브라우저에 저장) |
 | `copy` | 복사 버튼 달린 문장 | `items` 1~10개 {`label` 40자, `text` 300자} |
 | `audio` | 소리 샘플 재생 | `items` 1~12개 {`label` 40자, `note` 선택 80자, `src` 페이지 JSON 기준 mp3 600KB 이하 경로} |
+| `videos` | 나란히 보는 짧은 영상 (시안 비교) | `items` 1~6개 {`src` 페이지 기준 상대 경로 mp4·webm, `caption` 60자} |
 
 ## 목록형 (`"layout": "catalog"`)
 

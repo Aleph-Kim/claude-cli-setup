@@ -259,10 +259,25 @@ def b_audio(b, p, ctx):
     return f'<div class="audio-list">{"".join(out)}</div>'
 
 
+def b_videos(b, p, ctx):
+    keys(b, p, ["items"])
+    figs = ""
+    for i, v in enumerate(items(b.get("items"), p + ".items", 1, 6)):
+        q = f"{p}.items[{i}]"
+        keys(v, q, ["src", "caption"])
+        src = v.get("src")
+        # 페이지 옆 폴더의 mp4, webm만 (상위 폴더와 바깥 주소 금지)
+        if not isinstance(src, str) or ".." in src or not re.match(r"^[\w./-]+\.(mp4|webm)$", src):
+            fail(q + ".src", "페이지 기준 상대 경로의 mp4, webm이어야 함")
+            src = ""
+        figs += f'<figure><video controls loop playsinline preload="metadata" src="{html.escape(src)}"></video><figcaption>{text(v.get("caption"), q + ".caption", 60)}</figcaption></figure>'
+    return f'<div class="videos">{figs}</div>'
+
+
 BLOCKS = {
     "answer": b_answer, "text": b_text, "note": b_note, "points": b_points, "box": b_box, "details": b_details,
     "nums": b_nums, "steps": b_steps, "formula": b_formula, "table": b_table, "rank": b_rank,
-    "code": b_code, "checklist": b_checklist, "copy": b_copy, "meter": b_meter, "audio": b_audio,
+    "code": b_code, "checklist": b_checklist, "copy": b_copy, "meter": b_meter, "audio": b_audio, "videos": b_videos,
 }
 
 

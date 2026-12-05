@@ -186,3 +186,8 @@ footer a{color:inherit}
 .audio-item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .audio-item small{color:var(--muted);font-size:13px;line-height:1.5}
 .audio-item audio{width:100%;height:36px}
+
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.videos figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.videos video{display:block;width:100%;background:var(--line)}
+.videos figcaption{padding:8px 10px;font-size:14px}
