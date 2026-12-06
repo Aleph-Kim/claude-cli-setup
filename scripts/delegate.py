@@ -6,8 +6,10 @@
 import argparse
 import base64
 import io
+import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import anthropic
@@ -17,6 +19,7 @@ from PIL import Image
 
 # ~/.claude/scripts의 링크를 따라가 저장소 루트의 .env 사용
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+LOG_PATH = ENV_PATH.parent / "logs" / "delegate-usage.js"
 
 # 작업 유형별 모델 고정 (실패해도 상위 모델 재시도 없음)
 TASKS = {
@@ -25,8 +28,10 @@ TASKS = {
     "research": {"model": "claude-opus-5-5", "effort": "xhigh", "max_tokens": 64000, "fetch_uses": 20, "fetch_tokens": 20000},
 }
 
-# Haiku 5.5는 프롬프트 10만 토큰 초과 시 입력 요율 5배
+# Haiku 5.5는 프롬프트 10만 토큰 초과 시 입력, 출력 요율 5배
 EXTRACT_LIMIT = 100_000
+# 100만 토큰당 달러 (입력, 출력), 웹 페이지 읽기는 토큰 요금 외 추가 요금 없음
+PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-opus-5-5": (4.00, 20.00)}
 # 분할 목표 크기 (한도 근처 재분할 반복 방지용 여유)
 CHUNK_TARGET = 80_000
 # 서버 도구 반복이 길어 pause_turn으로 멈췄을 때 이어서 요청하는 횟수 상한
@@ -189,13 +194,28 @@ def plan_images(client, model, prompt, docs, images, tools, reserve: int) -> lis
     return [attach(g, render(prompt, blocks, (i, len(groups)))) for i, g in enumerate(groups, 1)]
 
 
+def tally(stats: dict, model: str, usage, batch: bool) -> None:
+    """
+    사용 기록용 토큰과 예상 비용 누적
+    """
+    rate_in, rate_out = PRICES[model]
+    if model == TASKS["extract"]["model"] and usage.input_tokens > EXTRACT_LIMIT:
+        rate_in, rate_out = rate_in * 5, rate_out * 5
+    cost = (usage.input_tokens * rate_in + usage.output_tokens * rate_out) / 1_000_000
+    stats["requests"] += 1
+    stats["input_tokens"] += usage.input_tokens
+    stats["output_tokens"] += usage.output_tokens
+    stats["web_fetches"] += usage.server_tool_use.web_fetch_requests if usage.server_tool_use else 0
+    stats["cost_usd"] += cost * 0.5 if batch else cost
+
+
 def text_of(message, label: str) -> str:
     if message.stop_reason in ("refusal", "max_tokens"):
         print(f"경고: {label} 응답 중단 ({message.stop_reason})", file=sys.stderr)
     return "".join(b.text for b in message.content if b.type == "text")
 
 
-def run_direct(client, cfg, texts: list[str], tools: list[dict]) -> list[str]:
+def run_direct(client, cfg, texts: list[str], tools: list[dict], stats: dict) -> list[str]:
     outputs = []
     for i, text in enumerate(texts, 1):
         messages = [{"role": "user", "content": text}]
@@ -210,6 +230,7 @@ def run_direct(client, cfg, texts: list[str], tools: list[dict]) -> list[str]:
                 **({"tools": tools} if tools else {}),
             ) as stream:
                 message = stream.get_final_message()
+            tally(stats, cfg["model"], message.usage, False)
             parts.append(text_of(message, f"부분 {i}"))
             if message.stop_reason != "pause_turn":
                 break
@@ -221,7 +242,7 @@ def run_direct(client, cfg, texts: list[str], tools: list[dict]) -> list[str]:
     return outputs
 
 
-def run_batch(client, cfg, texts: list[str], tools: list[dict]) -> tuple[list[str], bool]:
+def run_batch(client, cfg, texts: list[str], tools: list[dict], stats: dict) -> tuple[list[str], bool]:
     batch = client.messages.batches.create(
         requests=[
             Request(
@@ -245,6 +266,7 @@ def run_batch(client, cfg, texts: list[str], tools: list[dict]) -> tuple[list[st
     results = {}
     for r in client.messages.batches.results(batch.id):
         if r.result.type == "succeeded":
+            tally(stats, cfg["model"], r.result.message.usage, True)
             results[r.custom_id] = text_of(r.result.message, r.custom_id)
             if r.result.message.stop_reason == "pause_turn":
                 print(f"경고: {r.custom_id} 웹 읽기 도중 멈춰 결과 일부 누락 가능", file=sys.stderr)
@@ -285,29 +307,58 @@ def main() -> None:
     tools = web_tools(args.task, cfg) if args.web else []
     client = anthropic.Anthropic(api_key=load_key())
     failed = False
+    stats = {"requests": 0, "input_tokens": 0, "output_tokens": 0, "web_fetches": 0, "cost_usd": 0.0}
+    started, error = time.time(), None
     try:
-        if args.task == "extract":
-            reserve = cfg["fetch_uses"] * cfg["fetch_tokens"] if args.web else 0
-            if images:
-                texts = plan_images(client, cfg["model"], args.prompt, docs, images, tools, reserve)
+        try:
+            if args.task == "extract":
+                reserve = cfg["fetch_uses"] * cfg["fetch_tokens"] if args.web else 0
+                if images:
+                    texts = plan_images(client, cfg["model"], args.prompt, docs, images, tools, reserve)
+                else:
+                    texts = plan_extract(client, cfg["model"], args.prompt, docs, tools, reserve)
             else:
-                texts = plan_extract(client, cfg["model"], args.prompt, docs, tools, reserve)
-        else:
-            texts = [render(args.prompt, pack(docs, sys.maxsize)[0] if docs else [])]
-            if images:
-                texts = [attach(images, texts[0])]
-        if args.batch:
-            outputs, failed = run_batch(client, cfg, texts, tools)
-        else:
-            outputs = run_direct(client, cfg, texts, tools)
-    except anthropic.AuthenticationError:
-        sys.exit(f"API 키 인증 실패: {ENV_PATH}의 CREDIT_API_KEY 확인 필요")
-    except anthropic.RateLimitError as e:
-        sys.exit(f"요청 한도 초과: {e.message}")
-    except anthropic.APIStatusError as e:
-        sys.exit(f"API 오류 ({e.status_code}): {e.message}")
-    except anthropic.APIConnectionError:
-        sys.exit("네트워크 연결 실패")
+                texts = [render(args.prompt, pack(docs, sys.maxsize)[0] if docs else [])]
+                if images:
+                    texts = [attach(images, texts[0])]
+            if args.batch:
+                outputs, failed = run_batch(client, cfg, texts, tools, stats)
+            else:
+                outputs = run_direct(client, cfg, texts, tools, stats)
+        except anthropic.AuthenticationError:
+            sys.exit(f"API 키 인증 실패: {ENV_PATH}의 CREDIT_API_KEY 확인 필요")
+        except anthropic.RateLimitError as e:
+            sys.exit(f"요청 한도 초과: {e.message}")
+        except anthropic.APIStatusError as e:
+            sys.exit(f"API 오류 ({e.status_code}): {e.message}")
+        except anthropic.APIConnectionError:
+            sys.exit("네트워크 연결 실패")
+    except BaseException as e:
+        error = str(e.code) if isinstance(e, SystemExit) else type(e).__name__
+        raise
+    finally:
+        # 중간에 실패해도 이미 과금된 요청이 기록에 남도록 종료 직전 기록
+        record = {
+            "time": datetime.now().isoformat(timespec="seconds"),
+            "task": args.task,
+            "model": cfg["model"],
+            "batch": args.batch,
+            "web": args.web,
+            "files": len(docs),
+            "images": len(images),
+            **stats,
+            "seconds": round(time.time() - started, 1),
+            "error": error or ("일부 부분 처리 실패" if failed else None),
+            "prompt": " ".join(args.prompt.split())[:80],
+        }
+        # 기록 실패로 이미 과금된 결과를 잃지 않도록 경고만 출력
+        try:
+            LOG_PATH.parent.mkdir(exist_ok=True)
+            with LOG_PATH.open("a", encoding="utf-8") as f:
+                # scripts/usage.html이 서버 없이 script 태그로 바로 읽도록 JS 한 줄로 저장
+                f.write(f"(window.rows = window.rows || []).push({json.dumps(record, ensure_ascii=False)});\n")
+        except OSError as e:
+            print(f"경고: 사용 기록 저장 실패 ({e})", file=sys.stderr)
 
     if len(outputs) == 1:
         result = outputs[0]

@@ -72,6 +72,9 @@ RunCat 연동 설정:
 - 설치 시 `~/.claude/settings.json` 허용 목록에 `delegate.py` 실행 등록 (승인 창 없이 실행, 기존 목록 보존)
 - API 키: 저장소 루트의 `.env.example`을 `.env`로 복사 후 `CREDIT_API_KEY` 입력 (docs-upload를 쓰면 `DOCS_URL`, `DOCS_PASSWORD`도 입력)
   - `ANTHROPIC_API_KEY` 설정 금지 (설정 시 Claude Code 세션이 구독 대신 API 키로 인증)
+- 사용 기록: 실행마다 유형, 토큰 수, 웹 읽기 횟수, 예상 비용, 걸린 시간, 오류, 지시문 앞 80자를 `logs/delegate-usage.js`에 한 줄씩 저장 (git 제외)
+  - 대시보드: `scripts/usage.html`을 브라우저로 열기 (열 때마다 기록 파일을 읽어 표시, 기록은 HTML에 미포함)
+  - 비용은 토큰 수와 요금표(`delegate.py`의 `PRICES`)로 계산한 추정값, 실제 청구액은 Console에서 확인 (`--batch` 대기 중 중단하면 결과를 받지 못해 비용 0으로 기록)
 - 위임 규칙: `rules/RULES.md`의 16번 항목
 
 ---

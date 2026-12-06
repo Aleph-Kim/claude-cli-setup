@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위임 사용 기록</title>
+<style>
+:root { --surface: #ffffff; --text: #191919; --muted: #666666; --line: #e7e7e7; --track: #f2f2f2;
+  --extract: #257de0; --build: #f47230; --research: #00b894; --other: #9c9c9c; --good: #0aac23; --bad: #dc3c3d; --bad-bg: #fdf0f0;
+  --h1: #b6d5f8; --h2: #84b9f3; --h3: #338ced; --h4: #1b64be; --h5: #0e3d7e; }
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --line: #303030; --track: #262626;
+    --extract: #338ced; --build: #e76624; --research: #00a888; --other: #666666; --bad: #eb6263; --bad-bg: #2b1c1c;
+    --h1: #0f4a96; --h2: #1b64be; --h3: #338ced; --h4: #84b9f3; --h5: #cce3fd; }
+}
+body { margin: 0; background: var(--surface); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 44px 0 10px; }
+.note { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 24px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tile span { display: block; color: var(--muted); font-size: 13px; }
+.tile b { display: block; font-size: 28px; line-height: 1.3; }
+.split { display: flex; gap: 2px; height: 8px; margin: 9px 0 5px; }
+.split div { border-radius: 4px; min-width: 4px; }
+.fails { background: var(--bad-bg); border-radius: 10px; padding: 14px 18px; margin-top: 20px; }
+.fails b, .bad { color: var(--bad); }
+.fails ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.extract { background: var(--extract); } .build { background: var(--build); } .research { background: var(--research); } .other { background: var(--other); }
+.good { background: var(--good); } .crit { background: var(--bad); }
+.tabs { position: relative; }
+.tabs input { position: absolute; opacity: 0; }
+.tabs label { display: inline-block; padding: 6px 18px; margin: 0 6px 14px 0; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 14px; }
+.tabs input:checked + label { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
+.tabs input:focus-visible + label { outline: 2px solid var(--extract); outline-offset: 2px; }
+.panel { display: none; }
+#p-day:checked ~ .day, #p-month:checked ~ .month, #p-year:checked ~ .year { display: block; }
+.row { display: grid; grid-template-columns: 130px 1fr 150px; gap: 12px; align-items: center; padding: 6px 0; font-variant-numeric: tabular-nums; }
+.row small, .item small { color: var(--muted); font-size: 12px; }
+.track { background: var(--track); border-radius: 4px; height: 20px; }
+.stack { display: flex; gap: 2px; height: 100%; min-width: 3px; }
+.stack div { border-radius: 0; min-width: 1px; }
+.stack div:last-child { border-radius: 0 4px 4px 0; }
+.stack div:hover, .hours .col:hover, .hours .cell:hover { opacity: .7; }
+.val { text-align: right; white-space: nowrap; }
+.val span { color: var(--muted); font-size: 13px; }
+.hours { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; font-size: 12px; color: var(--muted); }
+.hours .plot { height: 110px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); }
+.hours .col { width: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
+.hours .col div:last-child { border-radius: 4px 4px 0 0; }
+.hours .peak { color: var(--text); font-weight: 600; white-space: nowrap; }
+.hours .tick { text-align: center; padding: 2px 0 8px; white-space: nowrap; }
+.hours .cell { height: 20px; border-radius: 3px; background: var(--track); }
+.hours .day { align-self: center; }
+.lv1 { background: var(--h1) !important; } .lv2 { background: var(--h2) !important; } .lv3 { background: var(--h3) !important; }
+.lv4 { background: var(--h4) !important; } .lv5 { background: var(--h5) !important; }
+.scale { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--muted); font-size: 12px; margin-top: 10px; }
+.scale i { width: 16px; height: 12px; border-radius: 3px; background: var(--track); }
+.item { border-bottom: 1px solid var(--line); }
+.item summary { display: grid; grid-template-columns: 110px 1fr 84px 84px 24px; gap: 10px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
+.item summary::-webkit-details-marker { display: none; }
+.item summary:hover { background: var(--track); }
+.item .r { text-align: right; white-space: nowrap; }
+.cost i { display: block; height: 3px; border-radius: 2px; background: var(--muted); margin: 2px 0 0 auto; min-width: 2px; }
+.ok { color: var(--good); }
+.item dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; margin: 0; padding: 4px 0 14px; font-size: 14px; }
+.item dt { color: var(--muted); }
+.item dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .row { grid-template-columns: 96px 1fr; }
+  .row .val { grid-column: 1 / -1; text-align: left; }
+  .item summary { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .item summary span:nth-child(2) { flex-basis: 100%; order: -1; }
+  .cost i { display: none; }
+}
+</style>
+</head>
+<body>
+<main></main>
+<!-- delegate.py가 쌓는 기록 파일 (git 제외), 없으면 빈 화면 안내 표시 -->
+<script src="../logs/delegate-usage.js"></script>
+<script>
+const TASK_NAMES = {extract: "단순 정리", build: "만들기", research: "깊은 조사"};
+const CLASSES = [...Object.keys(TASK_NAMES), "other"];
+const WEEKDAYS = "일월화수목금토";
+const RECENT = 50, HEAT_STEPS = 5;
+const PERIOD_ROWS = {day: 14, month: 12, year: 10};
+
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (v) => v.toLocaleString("en-US");
+const usd = (v) => v >= 1 ? `$${v.toFixed(2)}` : v > 0 && v < 0.001 ? "$0.001 미만" : `$${v.toFixed(3)}`;
+const cost = (g) => g.reduce((sum, r) => sum + r.cost_usd, 0);
+const taskName = (t) => TASK_NAMES[t] || t;
+const taskClass = (t) => TASK_NAMES[t] ? t : "other";
+
+function took(seconds) {
+  const s = Math.round(seconds), m = Math.floor(s / 60);
+  return m ? `${m}분 ${s % 60}초` : `${s}초`;
+}
+
+function attached(r) {
+  const parts = [["files", "파일", "개"], ["images", "이미지", "장"]].filter(([k]) => r[k]).map(([k, label, unit]) => `${label} ${num(r[k])}${unit}`);
+  return parts.join(", ") || "첨부 없음";
+}
+
+function when(r) {
+  const t = new Date(r.time);
+  return `${t.getMonth() + 1}/${t.getDate()} ${r.time.slice(11, 16)}`;
+}
+
+function groupBy(rows, key) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = key(r);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  return groups;
+}
+
+// 조각 순서는 CLASSES 고정, 종류가 빠져도 남은 종류의 색 유지
+function segments(g, size) {
+  return CLASSES.map((cls) => {
+    const part = g.filter((r) => taskClass(r.task) === cls);
+    if (!part.length) return "";
+    const tip = `${TASK_NAMES[cls] || "기타"}: ${usd(cost(part))}, ${num(part.length)}번`;
+    return `<div class="${cls}" style="flex:${Math.max(size(part), 1e-9)}" title="${tip}"></div>`;
+  }).join("");
+}
+
+function legend(rows) {
+  const used = new Set(rows.map((r) => taskClass(r.task)));
+  return `<div class="legend">${CLASSES.filter((c) => used.has(c)).map((c) => `<span><i class="dot ${c}"></i>${TASK_NAMES[c] || "기타"}</span>`).join("")}</div>`;
+}
+
+function tiles(rows, month) {
+  const total = cost(rows), fails = rows.filter((r) => r.error).length, ok = rows.length - fails;
+  const split = `<div class="split"><div class="good" style="flex:${ok}"></div>${fails ? `<div class="crit" style="flex:${fails}"></div>` : ""}</div>`;
+  const items = [
+    ["이번 달 쓴 돈", usd(cost(month)), `지금까지 모두 ${usd(total)}`],
+    ["이번 달 맡긴 횟수", `${num(month.length)}번`, `지금까지 모두 ${num(rows.length)}번`],
+    ["1번 맡길 때 평균", usd(total / rows.length), `가장 비쌌던 1번 ${usd(Math.max(...rows.map((r) => r.cost_usd)))}`],
+    ["성공한 비율", `${Math.round(ok / rows.length * 100)}%`, `${split}✓ 성공 ${num(ok)} · ✕ 실패 ${num(fails)}`],
+  ];
+  return `<div class="tiles">${items.map(([k, v, s]) => `<div class="tile"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join("")}</div>`;
+}
+
+function failures(rows) {
+  const bad = rows.filter((r) => r.error).slice(-5).reverse();
+  if (!bad.length) return "";
+  return `<div class="fails"><b>✕ 실패한 일이 있어요</b> (최근 ${bad.length}건)<ul>${bad.map((r) => `<li>${when(r)} ${esc(taskName(r.task))}: ${esc(r.error)}</li>`).join("")}</ul></div>`;
+}
+
+function bars(groups) {
+  const top = Math.max(...groups.map(([, , g]) => cost(g)), 0) || 1;
+  return groups.map(([name, sub, g]) =>
+    `<div class="row"><div>${esc(name)} <small>${esc(sub)}</small></div>` +
+    `<div class="track"><div class="stack" style="width:${(cost(g) / top * 100).toFixed(1)}%">${segments(g, cost)}</div></div>` +
+    `<div class="val">${usd(cost(g))} <span>· ${num(g.length)}번</span></div></div>`).join("");
+}
+
+function periods(rows) {
+  const thisYear = String(new Date().getFullYear());
+  const group = (size, limit, label) => {
+    const groups = groupBy(rows, (r) => r.time.slice(0, size));
+    return bars([...groups.keys()].sort().reverse().slice(0, limit).map((k) => [...label(k), groups.get(k)]));
+  };
+  const day = (k) => {
+    const d = new Date(`${k}T00:00:00`);
+    return [`${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS[d.getDay()]})`, k.startsWith(thisYear) ? "" : k.slice(0, 4)];
+  };
+  const panels = [
+    ["day", "일", group(10, PERIOD_ROWS.day, day)],
+    ["month", "월", group(7, PERIOD_ROWS.month, (k) => [`${k.slice(0, 4)}년 ${Number(k.slice(5))}월`, ""])],
+    ["year", "년", group(4, PERIOD_ROWS.year, (k) => [`${k}년`, ""])],
+  ];
+  const tabs = panels.map(([key, name]) => `<input type="radio" name="p" id="p-${key}"${key === "day" ? " checked" : ""}><label for="p-${key}">${name}</label>`).join("");
+  return `<div class="tabs">${tabs}${panels.map(([key, , html]) => `<div class="panel ${key}">${html}</div>`).join("")}</div>`;
+}
+
+// 위는 시간대별 횟수 기둥, 아래는 요일과 시간대가 만나는 칸의 진하기
+function hours(rows) {
+  const byHour = groupBy(rows, (r) => Number(r.time.slice(11, 13)));
+  const byCell = groupBy(rows, (r) => `${new Date(r.time).getDay()}-${Number(r.time.slice(11, 13))}`);
+  const top = Math.max(...[...byHour.values()].map((g) => g.length));
+  const peak = [...byHour.keys()].reduce((a, b) => byHour.get(b).length > byHour.get(a).length ? b : a);
+  const cellTop = Math.max(...[...byCell.values()].map((g) => g.length));
+  let out = "<div></div>";
+  for (let h = 0; h < 24; h++) {
+    const g = byHour.get(h) || [];
+    const label = h === peak ? `<span class="peak">${num(g.length)}번</span>` : "";
+    const col = g.length ? `<div class="col" style="height:${(g.length / top * 80).toFixed(1)}%">${segments(g, (p) => p.length)}</div>` : "";
+    out += `<div class="plot" title="${h}시: ${num(g.length)}번, ${usd(cost(g))}">${label}${col}</div>`;
+  }
+  out += "<div></div>";
+  for (let h = 0; h < 24; h++) out += `<div class="tick">${h % 3 === 0 ? h : ""}</div>`;
+  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+    out += `<div class="day">${WEEKDAYS[d]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const g = byCell.get(`${d}-${h}`) || [];
+      const lv = g.length ? ` lv${Math.ceil(g.length * HEAT_STEPS / cellTop)}` : "";
+      out += `<div class="cell${lv}" title="${WEEKDAYS[d]}요일 ${h}시: ${num(g.length)}번, ${usd(cost(g))}"></div>`;
+    }
+  }
+  let scale = "";
+  for (let n = 1; n <= HEAT_STEPS; n++) scale += `<i class="lv${n}"></i>`;
+  return `<div class="hours">${out}</div><div class="scale">0번 <i></i>${scale} ${num(cellTop)}번</div>`;
+}
+
+function byTask(rows) {
+  const groups = [...groupBy(rows, (r) => r.task)].sort((a, b) => cost(b[1]) - cost(a[1]));
+  return bars(groups.map(([task, g]) => [taskName(task), task, g]));
+}
+
+function recent(rows) {
+  const shown = rows.slice(-RECENT).reverse();
+  const top = Math.max(...shown.map((r) => r.cost_usd)) || 1;
+  return shown.map((r) => {
+    const state = r.error ? '<span class="bad" title="실패">✕</span>' : '<span class="ok" title="성공">✓</span>';
+    const opts = [["반값 대기 처리 (batch)", r.batch], ["웹 페이지 읽기 (web)", r.web]].filter(([, on]) => on).map(([n]) => n).join(", ") || "없음";
+    const details = [
+      ["지시문 앞부분", esc(r.prompt)],
+      ["사용한 모델", esc(r.model)],
+      ["읽은 양", `${num(r.input_tokens)} 토큰`],
+      ["쓴 양", `${num(r.output_tokens)} 토큰`],
+      ["API 호출", `${num(r.requests)}번`],
+      ["읽은 웹 페이지", `${num(r.web_fetches)}개`],
+      ["옵션", opts],
+    ];
+    if (r.error) details.unshift(["실패 이유", `<span class="bad">${esc(r.error)}</span>`]);
+    return `<details class="item"><summary><span>${when(r)}</span>` +
+      `<span><i class="dot ${taskClass(r.task)}"></i>${esc(taskName(r.task))} <small>${attached(r)}</small></span>` +
+      `<span class="r">${took(r.seconds)}</span>` +
+      `<span class="r cost">${usd(r.cost_usd)}<i style="width:${Math.round(r.cost_usd / top * 100)}%"></i></span>` +
+      `<span class="r">${state}</span></summary>` +
+      `<dl>${details.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
+  }).join("");
+}
+
+function render(rows) {
+  if (!rows.length) return '<h1>아직 기록이 없어요</h1><p class="note">delegate.py를 한 번 실행한 뒤 새로고침하세요.</p>';
+  const now = new Date();
+  const month = rows.filter((r) => r.time.startsWith(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`));
+  const headline = month.length
+    ? `이번 달 ${num(month.length)}번 맡겼고 ${usd(cost(month))} 썼어요. 실패 ${num(month.filter((r) => r.error).length)}번.`
+    : `이번 달은 아직 맡긴 일이 없어요. 지금까지 모두 ${num(rows.length)}번 맡겼어요.`;
+  return `<h1>${headline}</h1>` +
+    '<p class="note">돈은 사용량으로 계산한 예상값이에요. 실제 청구액은 Claude Console에서 확인하세요.</p>' +
+    failures(rows) + tiles(rows, month) +
+    "<h2>언제 얼마나 썼나</h2>" + legend(rows) + periods(rows) +
+    '<h2>몇 시에 많이 맡겼나</h2><p class="note">위 기둥은 시간대별 횟수, 아래 칸은 요일별로 진할수록 많이 맡긴 시간이에요.</p>' + hours(rows) +
+    "<h2>어떤 일에 썼나</h2>" + byTask(rows) +
+    `<h2>최근 맡긴 일 ${Math.min(rows.length, RECENT)}건</h2><p class="note">줄을 누르면 자세한 내용이 펼쳐져요.</p>` + recent(rows);
+}
+
+document.querySelector("main").innerHTML = render(window.rows || []);
+</script>
+</body>
+</html>
