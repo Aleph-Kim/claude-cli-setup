@@ -19,13 +19,22 @@ main { max-width: 960px; margin: 0 auto; padding: 24px 24px 64px; }
 h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .summary { margin: 20px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; }
 .note { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
-select, button, input { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); color: var(--text); font: inherit; }
-select, button { cursor: pointer; }
-select:hover, button:hover { border-color: var(--muted); }
+button, input { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); color: var(--text); font: inherit; }
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .filters { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); background: var(--surface); }
 .filters input { flex: 1 1 220px; min-width: 0; background: var(--surface); }
-#chips { display: contents; }
+#picks, #chips { display: contents; }
+.pick { position: relative; }
+.pick-btn { display: inline-flex; align-items: center; gap: 8px; }
+.pick-btn::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.pick-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; display: flex; flex-direction: column; min-width: 100%; max-height: 320px; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 8px 24px #0003; }
+.pick-list[hidden] { display: none; }
+.box-head .pick-list { left: auto; right: 0; }
+.pick-list button { flex: none; border: 0; background: none; text-align: left; white-space: nowrap; }
+.pick-list button:hover, .pick-list button:focus-visible { background: var(--track); }
+.pick-list [aria-selected="true"] { font-weight: 600; }
 .link { border-color: transparent; background: none; color: var(--accent); }
 .link:hover { border-color: transparent; text-decoration: underline; }
 #view.busy { opacity: .6; transition: opacity .2s .15s; }
@@ -93,6 +102,23 @@ button.cell:hover, button.d:hover { outline: 1px solid var(--muted); outline-off
 .item dt { color: var(--muted); }
 .item dd { margin: 0; overflow-wrap: anywhere; }
 .item pre { margin: 0; max-height: 320px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--track); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.md { max-height: 320px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--track); }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 12px 0 4px; font-size: 14px; font-weight: 600; }
+.md h1, .md h2 { font-size: 16px; }
+.md p, .md ul, .md ol, .md blockquote, .md table, .md pre { margin: 0 0 8px; }
+.md ul, .md ol { padding-left: 20px; }
+.md code { padding: 1px 4px; border-radius: 4px; background: var(--surface); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.md pre { max-height: none; background: var(--surface); white-space: pre; overflow-wrap: normal; }
+.md pre code { padding: 0; }
+.md table { display: block; overflow-x: auto; border-collapse: collapse; }
+.md th, .md td { padding: 4px 8px; border: 1px solid var(--line); }
+.md blockquote { padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); }
+.md a { color: var(--accent); }
+.md input { height: auto; margin: 0 4px 0 0; padding: 0; }
+.md li:has(> input) { list-style: none; }
 .empty { margin: 0; padding: 24px 16px; color: var(--muted); text-align: center; }
 @media (max-width: 860px) {
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -104,7 +130,7 @@ button.cell:hover, button.d:hover { outline: 1px solid var(--muted); outline-off
   .row { grid-template-columns: 96px 1fr; }
   .row .val { grid-column: 1 / -1; text-align: left; }
   .cost i { display: none; }
-  .item dl { grid-template-columns: 1fr; padding-left: 16px; }
+  .item dl { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
 }
 </style>
 </head>
@@ -112,6 +138,9 @@ button.cell:hover, button.d:hover { outline: 1px solid var(--muted); outline-off
 <main></main>
 <!-- delegate.py가 기록을 쌓은 컴퓨터 목록 (git 제외, 구글 드라이브로 컴퓨터 사이 공유), 없으면 빈 화면 안내 표시 -->
 <script src="../logs/machines.js"></script>
+<!-- 지시문과 결과의 마크다운 변환과 위험한 태그 제거 (못 불러오면 원문 그대로 표시) -->
+<script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js" integrity="sha384-SJ+I3dJg+sJEce9OVHQmvC9rdBsK1s2PWpTgyRszuNqNkiAqsN0HivO/4vjD7EE9" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js" integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV" crossorigin="anonymous"></script>
 <script>
 const TASK_NAMES = {extract: "단순 정리", build: "만들기", research: "깊은 조사"};
 const CLASSES = [...Object.keys(TASK_NAMES), "other"];
@@ -151,6 +180,20 @@ const slotName = (s) => `${WEEKDAYS[s.split("-")[0]]}요일 ${s.split("-")[1]}�
 const keyOf = (r) => `${r.machine}/${r.id || r.time}`;
 // 기록별 파일의 지시문과 결과, 그 파일이 없는 예전 기록은 기록 줄의 지시문 앞부분 사용
 const textOf = (r) => (window.texts || {})[`${r.machine}/${r.id}`] || r;
+// 글 속 HTML 태그는 글자 그대로 표시 (기록 내용이 대시보드 화면이나 버튼을 건드리지 않게), 외부 이미지 요청 차단
+window.marked?.use({breaks: true, renderer: {html: ({text, block}) => block ? `<p>${esc(text.trim()).replace(/\n/g, "<br>")}</p>` : esc(text)}});
+const PURIFY = {FORBID_TAGS: ["img"], FORBID_ATTR: ["id", "name", "style"], ALLOW_DATA_ATTR: false};
+const mdCache = new Map();
+function markdown(text) {
+  if (!window.marked || !window.DOMPurify) return `<pre>${esc(text)}</pre>`;
+  // 다시 그릴 때마다 같은 글을 변환하지 않도록 결과 보관
+  if (!mdCache.has(text)) mdCache.set(text, `<div class="md">${DOMPurify.sanitize(marked.parse(text), PURIFY)}</div>`);
+  return mdCache.get(text);
+}
+
+// 기록 제목줄은 마크다운 기호를 뗀 글자로 표시
+const plain = (line) => window.marked ? new DOMParser().parseFromString(marked.parse(line), "text/html").body.textContent.trim() : line;
+
 const box = (title, side, body) => `<section class="box"><div class="box-head"><h2>${title}</h2>${side}</div><div class="box-body">${body}</div></section>`;
 
 function daysAgo(n) {
@@ -340,14 +383,14 @@ function byTask(sel) {
 
 function item(r, top) {
   const t = textOf(r), files = attached(r);
-  const title = String(t.prompt || "").trim().split("\n")[0];
+  const title = plain(String(t.prompt || "").trim().split("\n")[0]);
   const mark = r.error ? '<span class="bad" title="실패">✕</span>' : '<span class="ok" title="성공">✓</span>';
   const opts = [["반값 일괄 처리 (batch)", r.batch], ["웹 페이지 읽기 (web)", r.web]].filter(([, on]) => on).map(([n]) => n).join(", ") || "없음";
-  const block = (text) => text == null ? "저장된 내용 없음" : `<pre>${esc(text)}</pre>`;
+  const block = (text, show = (s) => `<pre>${esc(s)}</pre>`) => text == null ? "저장된 내용 없음" : show(text);
   const details = [
-    ["지시문", block(t.prompt)],
+    ["지시문", block(t.prompt, markdown)],
     ...(t.paths?.length ? [["첨부 파일", block(t.paths.join("\n"))]] : []),
-    ["결과", block(t.result)],
+    ["결과", block(t.result, markdown)],
     ["모델", esc(r.model)],
     ["입력", `${num(r.input_tokens)} 토큰`],
     ["출력", `${num(r.output_tokens)} 토큰`],
@@ -370,8 +413,7 @@ function item(r, top) {
 function list(sel) {
   const shown = sel.slice(0, state.shown), more = sel.length - shown.length;
   const top = Math.max(0, ...shown.map((r) => r.cost_usd)) || 1;
-  const sorts = Object.entries(SORTS).map(([k, name]) => `<option value="${k}"${state.sort === k ? " selected" : ""}>${name}</option>`).join("");
-  return `<section class="box" id="list"><div class="box-head"><h2>기록 ${num(sel.length)}건</h2><select name="sort" aria-label="정렬">${sorts}</select></div>` +
+  return `<section class="box" id="list"><div class="box-head"><h2>기록 ${num(sel.length)}건</h2>${dropdown("sort", "정렬", Object.entries(SORTS))}</div>` +
     (shown.length ? shown.map((r) => item(r, top)).join("") : '<p class="empty">조건에 맞는 기록 없음</p>') +
     (more > 0 ? `<div class="box-foot"><button type="button" data-more>${num(Math.min(more, PAGE))}건 더 보기 (남은 ${num(more)}건)</button></div>` : "") +
     "</section>";
@@ -394,16 +436,26 @@ function renderView() {
     calendar(wide) + list([...sel].sort(ORDER[state.sort]));
 }
 
-function controls() {
+function dropdown(name, label, options) {
+  const current = (options.find(([v]) => v === state[name]) || options[0])[1];
+  return `<div class="pick"><button type="button" class="pick-btn" data-pick="${name}" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}: ${esc(current)}">${esc(current)}</button>` +
+    `<div class="pick-list" role="listbox" aria-label="${label}" hidden>` +
+    options.map(([v, text]) => `<button type="button" role="option" tabindex="-1" data-option="${esc(v)}" aria-selected="${state[name] === v}">${esc(text)}</button>`).join("") +
+    "</div></div>";
+}
+
+// 잔디에서 고른 날은 기간 목록에 추가
+function picks() {
   const tasks = [...new Set(rows.map((r) => r.task))].sort((a, b) => CLASSES.indexOf(taskClass(a)) - CLASSES.indexOf(taskClass(b)));
   const machines = [...new Set(rows.map((r) => r.machine).filter(Boolean))];
-  const select = (name, label, options) => `<select name="${name}" aria-label="${label}">` +
-    options.map(([v, text]) => `<option value="${esc(v)}"${state[name] === v ? " selected" : ""}>${esc(text)}</option>`).join("") + "</select>";
-  return '<div class="filters" role="search">' +
-    select("period", "기간", Object.entries(PERIODS)) +
-    select("task", "종류", [["", "종류 전체"], ...tasks.map((t) => [t, taskName(t)])]) +
-    select("status", "상태", [["", "상태 전체"], ["ok", "성공"], ["fail", "실패"]]) +
-    select("machine", "컴퓨터", [["", "컴퓨터 전체"], ...machines.map((m) => [m, m])]) +
+  return dropdown("period", "기간", [...Object.entries(PERIODS), ...(isDay(state.period) ? [[state.period, dayName(state.period)]] : [])]) +
+    dropdown("task", "종류", [["", "종류 전체"], ...tasks.map((t) => [t, taskName(t)])]) +
+    dropdown("status", "상태", [["", "상태 전체"], ["ok", "성공"], ["fail", "실패"]]) +
+    dropdown("machine", "컴퓨터", [["", "컴퓨터 전체"], ...machines.map((m) => [m, m])]);
+}
+
+function controls() {
+  return `<div class="filters" role="search"><span id="picks">${picks()}</span>` +
     '<input type="search" name="q" placeholder="지시문, 결과, 실패 이유 검색" aria-label="검색" autocomplete="off"><span id="chips"></span></div>';
 }
 
@@ -413,25 +465,14 @@ function chips() {
     (changed ? '<button type="button" class="link" data-clear="all">필터 지우기</button>' : "");
 }
 
-// 다시 그리지 않는 필터 줄의 값 맞추기, 잔디에서 고른 날은 기간 목록에 추가 (검색창 입력 중 초점 유지)
+// 필터 줄은 검색창을 빼고 다시 그리기 (검색창 입력 중 초점 유지)
 function syncControls() {
-  const period = document.querySelector('select[name="period"]');
-  let picked = period.querySelector("[data-picked]");
-  if (isDay(state.period)) {
-    if (!picked) {
-      picked = document.createElement("option");
-      picked.dataset.picked = "";
-      period.append(picked);
-    }
-    picked.value = state.period;
-    picked.textContent = dayName(state.period);
-  } else picked?.remove();
-  for (const s of document.querySelectorAll(".filters select")) s.value = state[s.name];
+  document.querySelector("#picks").innerHTML = picks();
   document.querySelector("#chips").innerHTML = chips();
 }
 
 function focusKey(el) {
-  const attr = ["name", "data-day", "data-slot", "data-tab", "data-more"].find((a) => el.hasAttribute(a));
+  const attr = ["data-pick", "data-day", "data-slot", "data-tab", "data-more"].find((a) => el.hasAttribute(a));
   return attr ? `[${attr}="${el.getAttribute(attr)}"]` : "";
 }
 
@@ -446,15 +487,65 @@ async function update() {
   // 다시 그린 뒤 펼친 기록, 잔디 가로 스크롤, 키보드 초점 복원
   const open = new Set([...view.querySelectorAll("details[open]")].map((d) => d.dataset.key));
   const scroll = view.querySelector(".cal-scroll")?.scrollLeft;
-  const focus = view.contains(document.activeElement) ? focusKey(document.activeElement) : "";
+  const focus = focusKey(document.activeElement);
+  // 기록을 불러오는 사이 연 드롭다운 유지
+  const opened = document.querySelector('[data-pick][aria-expanded="true"]')?.dataset.pick;
   syncControls();
   view.innerHTML = renderView();
   view.classList.remove("busy");
   for (const d of view.querySelectorAll("details[data-key]")) d.open = open.has(d.dataset.key);
   const cal = view.querySelector(".cal-scroll");
   if (cal) cal.scrollLeft = scroll ?? cal.scrollWidth;
-  if (focus) view.querySelector(focus)?.focus({preventScroll: true});
+  if (focus) document.querySelector(focus)?.focus({preventScroll: true});
+  if (opened) toggle(document.querySelector(`[data-pick="${opened}"]`), true);
 }
+
+function toggle(btn, on) {
+  btn.setAttribute("aria-expanded", on);
+  btn.nextElementSibling.hidden = !on;
+}
+
+function choose(opt) {
+  const btn = opt.closest(".pick").querySelector("[data-pick]"), name = btn.dataset.pick;
+  btn.focus();
+  if (state[name] === opt.dataset.option) return;
+  state[name] = opt.dataset.option;
+  if (name !== "sort") state.shown = PAGE;
+  update();
+}
+
+// 드롭다운은 하나씩 열기, 바깥을 누르면 닫기
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-pick]"), opt = e.target.closest("[data-option]");
+  const open = document.querySelector('[data-pick][aria-expanded="true"]');
+  if (open && open !== btn) toggle(open, false);
+  if (btn) toggle(btn, btn.getAttribute("aria-expanded") !== "true");
+  if (opt) choose(opt);
+});
+
+document.addEventListener("keydown", (e) => {
+  const pick = e.target.closest?.(".pick");
+  if (!pick) return;
+  const btn = pick.querySelector("[data-pick]"), opts = [...pick.querySelectorAll("[data-option]")];
+  const i = opts.indexOf(e.target);
+  if (e.key === "Escape") {
+    toggle(btn, false);
+    btn.focus();
+  } else if (i < 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    toggle(btn, true);
+    (opts.find((o) => o.getAttribute("aria-selected") === "true") || opts[0]).focus();
+  } else if (i >= 0 && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+    const next = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: opts.length - 1}[e.key];
+    opts[Math.max(0, Math.min(next, opts.length - 1))].focus();
+  } else return;
+  e.preventDefault();
+});
+
+// Tab으로 드롭다운을 벗어나면 닫기
+document.addEventListener("focusout", (e) => {
+  const pick = e.target.closest?.(".pick");
+  if (pick && e.relatedTarget && !pick.contains(e.relatedTarget)) toggle(pick.querySelector("[data-pick]"), false);
+});
 
 let typing;
 document.addEventListener("input", (e) => {
@@ -465,14 +556,6 @@ document.addEventListener("input", (e) => {
     state.shown = PAGE;
     update();
   }, 200);
-});
-
-document.addEventListener("change", (e) => {
-  const {name, value} = e.target;
-  if (!["period", "task", "status", "machine", "sort"].includes(name)) return;
-  state[name] = value;
-  if (name !== "sort") state.shown = PAGE;
-  update();
 });
 
 document.addEventListener("click", (e) => {
