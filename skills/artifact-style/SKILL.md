@@ -1,11 +1,11 @@
 ---
 name: artifact-style
-description: The user's fixed component library for Artifact pages (Korean reading column, card sections, red-orange accent, Do Hyeon headings, 1-minute summary box, folded details, searchable card catalog). Pages are written as JSON and built with build.py, never hand-written HTML. Load before writing any new untyped HTML page to publish with the Artifact tool, in any project, such as a summary, explainer, report, guide, notes or tool catalog. Skip it when the user names another look, when another skill brings its own design (eli5, diagram-design, hallmark when named), for typed Artifacts (Docs, Slides, Sheets, Design, Data, Whiteboard), and when editing an existing artifact that already has its own design.
+description: The user's fixed component library for Artifact pages (Korean reading column, card sections, red-orange accent, Do Hyeon headings, 1-minute summary box, folded details, searchable card catalog). Pages are written as JSON and built with build.py, never hand-written HTML. 사용자가 /artifact-style 을 직접 입력하거나 요청에서 이 스킬(artifact-style, 아티팩트 스타일)을 명시적으로 지목했을 때만 사용. 지목하지 않았다면 요약, 설명, 보고서, 가이드, 노트, 카탈로그 같은 아티팩트 페이지라도 이 스킬을 쓰지 않고 평소 방식으로 만듦
 ---
 
 # Artifact Style
 
-새 아티팩트 페이지는 HTML을 직접 쓰지 않고 페이지 JSON을 써서 `build.py`로 생성. 빌드가 컴포넌트 종류, 항목 이름, 개수, 글자 수를 검사하고 통과한 경우에만 HTML 생성. 아티팩트 기본 디자인 안내의 "주제마다 새 팔레트와 글꼴 고르기"보다 이 라이브러리가 우선.
+이 스킬로 만드는 페이지는 HTML을 직접 쓰지 않고 페이지 JSON을 써서 `build.py`로 생성. 빌드가 컴포넌트 종류, 항목 이름, 개수, 글자 수를 검사하고 통과한 경우에만 HTML 생성. 아티팩트 기본 디자인 안내의 "주제마다 새 팔레트와 글꼴 고르기"보다 이 라이브러리가 우선.
 
 ## 기준 페이지
 

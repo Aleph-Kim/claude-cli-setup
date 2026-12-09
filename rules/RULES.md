@@ -156,7 +156,7 @@ Use `AskUserQuestion` for interactive questions. If the tool is unavailable in t
 
 ## 14. Artifact Page Style
 
-Before writing a new untyped HTML page for Claude's Artifact tool, load the `artifact-style` skill, write the page as JSON and publish only what its `build.py` generates; never hand-write or hand-edit the page HTML. When no component fits, add one to the library as the skill describes instead of writing custom markup. The user chose this look from earlier pages, so it takes precedence over the default per-subject design guidance. The skill lists when it does not apply.
+Use the `artifact-style` skill only when the user explicitly names it, by typing `/artifact-style` or asking for that skill by name. When it is named, write the page as JSON and publish only what its `build.py` generates; never hand-write or hand-edit the page HTML, and when no component fits, add one to the library as the skill describes. Without that request, build Artifact pages the default way.
 
 ## 15. Deletions Must Name Their Target
 
