@@ -5,96 +5,164 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>위임 사용 기록</title>
 <style>
-:root { --surface: #ffffff; --text: #191919; --muted: #666666; --line: #e7e7e7; --track: #f2f2f2;
-  --extract: #257de0; --build: #f47230; --research: #00b894; --other: #9c9c9c; --good: #0aac23; --bad: #dc3c3d; --bad-bg: #fdf0f0;
-  --h1: #b6d5f8; --h2: #84b9f3; --h3: #338ced; --h4: #1b64be; --h5: #0e3d7e; }
+:root { color-scheme: light dark;
+  --surface: #ffffff; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --track: #f6f8fa; --control: #f6f8fa; --accent: #0969da;
+  --extract: #257de0; --build: #f47230; --research: #00b894; --other: #9c9c9c; --good: #1a7f37; --bad: #d1242f; --bad-bg: #ffebe9;
+  --g0: #eff2f5; --g1: #4ac26b; --g2: #2da44e; --g3: #116329; --g4: #044f1e; --g-line: #1f23280d; }
 @media (prefers-color-scheme: dark) {
-  :root { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --line: #303030; --track: #262626;
-    --extract: #338ced; --build: #e76624; --research: #00a888; --other: #666666; --bad: #eb6263; --bad-bg: #2b1c1c;
-    --h1: #0f4a96; --h2: #1b64be; --h3: #338ced; --h4: #84b9f3; --h5: #cce3fd; }
+  :root { --surface: #0d1117; --text: #f0f6fc; --muted: #9198a1; --line: #3d444d; --track: #151b23; --control: #212830; --accent: #4493f8;
+    --extract: #338ced; --build: #e76624; --research: #00a888; --other: #666666; --good: #3fb950; --bad: #f85149; --bad-bg: #f851491a;
+    --g0: #151b23; --g1: #196c2e; --g2: #2ea043; --g3: #56d364; --g4: #aff5b4; --g-line: #0104090d; }
 }
-body { margin: 0; background: var(--surface); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
-h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
-h2 { font-size: 18px; margin: 44px 0 10px; }
-.note { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 24px; }
-.tile { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-.tile span { display: block; color: var(--muted); font-size: 13px; }
-.tile b { display: block; font-size: 28px; line-height: 1.3; }
+body { margin: 0; background: var(--surface); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Apple SD Gothic Neo", Helvetica, Arial, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 24px 64px; }
+h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.summary { margin: 20px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; }
+.note { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+select, button, input { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); color: var(--text); font: inherit; }
+select, button { cursor: pointer; }
+select:hover, button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.filters { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); background: var(--surface); }
+.filters input { flex: 1 1 220px; min-width: 0; background: var(--surface); }
+#chips { display: contents; }
+.link { border-color: transparent; background: none; color: var(--accent); }
+.link:hover { border-color: transparent; text-decoration: underline; }
+#view.busy { opacity: .6; transition: opacity .2s .15s; }
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.tile { border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.tile span { display: block; color: var(--muted); font-size: 12px; }
+.tile b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; }
 .split { display: flex; gap: 2px; height: 8px; margin: 9px 0 5px; }
 .split div { border-radius: 4px; min-width: 4px; }
-.fails { background: var(--bad-bg); border-radius: 10px; padding: 14px 18px; margin-top: 20px; }
+.fails { margin-top: 16px; padding: 12px 16px; border-radius: 6px; background: var(--bad-bg); }
 .fails b, .bad { color: var(--bad); }
-.fails ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.fails ul { margin: 6px 0 0; padding-left: 20px; }
+.box { margin-top: 16px; border: 1px solid var(--line); border-radius: 6px; }
+.box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; background: var(--track); }
+.box-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.box-head small { color: var(--muted); font-size: 12px; }
+.box-body { padding: 12px 16px; }
+.box-foot { padding: 8px 16px; border-top: 1px solid var(--line); text-align: center; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); }
+.seg button { height: 24px; border: 0; background: none; }
+.seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .extract { background: var(--extract); } .build { background: var(--build); } .research { background: var(--research); } .other { background: var(--other); }
 .good { background: var(--good); } .crit { background: var(--bad); }
-.tabs { position: relative; }
-.tabs input { position: absolute; opacity: 0; }
-.tabs label { display: inline-block; padding: 6px 18px; margin: 0 6px 14px 0; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 14px; }
-.tabs input:checked + label { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
-.tabs input:focus-visible + label { outline: 2px solid var(--extract); outline-offset: 2px; }
-.panel { display: none; }
-#p-day:checked ~ .day, #p-month:checked ~ .month, #p-year:checked ~ .year { display: block; }
-.row { display: grid; grid-template-columns: 130px 1fr 150px; gap: 12px; align-items: center; padding: 6px 0; font-variant-numeric: tabular-nums; }
-.row small, .item small { color: var(--muted); font-size: 12px; }
+.row { display: grid; grid-template-columns: 130px 1fr 150px; gap: 12px; align-items: center; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.row small { color: var(--muted); font-size: 12px; }
 .track { background: var(--track); border-radius: 4px; height: 20px; }
 .stack { display: flex; gap: 2px; height: 100%; min-width: 3px; }
 .stack div { border-radius: 0; min-width: 1px; }
 .stack div:last-child { border-radius: 0 4px 4px 0; }
-.stack div:hover, .hours .col:hover, .hours .cell:hover { opacity: .7; }
+.stack div:hover, .hours .col:hover { opacity: .7; }
 .val { text-align: right; white-space: nowrap; }
-.val span { color: var(--muted); font-size: 13px; }
-.hours { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; font-size: 12px; color: var(--muted); }
+.val span { color: var(--muted); font-size: 12px; }
+.hours { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; color: var(--muted); font-size: 12px; }
 .hours .plot { height: 110px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); }
 .hours .col { width: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
 .hours .col div:last-child { border-radius: 4px 4px 0 0; }
 .hours .peak { color: var(--text); font-weight: 600; white-space: nowrap; }
 .hours .tick { text-align: center; padding: 2px 0 8px; white-space: nowrap; }
-.hours .cell { height: 20px; border-radius: 3px; background: var(--track); }
 .hours .day { align-self: center; }
-.lv1 { background: var(--h1) !important; } .lv2 { background: var(--h2) !important; } .lv3 { background: var(--h3) !important; }
-.lv4 { background: var(--h4) !important; } .lv5 { background: var(--h5) !important; }
-.scale { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--muted); font-size: 12px; margin-top: 10px; }
-.scale i { width: 16px; height: 12px; border-radius: 3px; background: var(--track); }
-.item { border-bottom: 1px solid var(--line); }
-.item summary { display: grid; grid-template-columns: 110px 1fr 84px 84px 24px; gap: 10px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
+.cell, .d { display: block; padding: 0; border: 0; border-radius: 2px; background: var(--g0); box-shadow: inset 0 0 0 1px var(--g-line); }
+.cell { height: 20px; }
+.d { width: 11px; height: 11px; }
+.g1 { background: var(--g1); } .g2 { background: var(--g2); } .g3 { background: var(--g3); } .g4 { background: var(--g4); }
+button.cell:hover, button.d:hover { outline: 1px solid var(--muted); outline-offset: 1px; }
+.cell:focus-visible, .d:focus-visible, .sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.cal-scroll { overflow-x: auto; padding: 2px; }
+.cal { display: grid; grid-template-rows: 16px repeat(7, 11px); grid-template-columns: 24px; grid-auto-columns: 11px; grid-auto-flow: column; gap: 3px; width: max-content; color: var(--muted); font-size: 12px; line-height: 11px; }
+.cal .mon { white-space: nowrap; }
+.scale { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+#list { scroll-margin-top: 112px; }
+.item + .item { border-top: 1px solid var(--line); }
+.item summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 16px; cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
 .item summary::-webkit-details-marker { display: none; }
 .item summary:hover { background: var(--track); }
+.item .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.item .title.none { color: var(--muted); font-weight: 400; }
+.item .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.label { display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--line); border-radius: 2em; color: var(--text); font-weight: 500; line-height: 18px; }
 .item .r { text-align: right; white-space: nowrap; }
 .cost i { display: block; height: 3px; border-radius: 2px; background: var(--muted); margin: 2px 0 0 auto; min-width: 2px; }
 .ok { color: var(--good); }
-.item dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; margin: 0; padding: 4px 0 14px; font-size: 14px; }
+.item dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 10px; margin: 0; padding: 4px 16px 14px 40px; }
 .item dt { color: var(--muted); }
 .item dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 560px) {
+.item pre { margin: 0; max-height: 320px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--track); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty { margin: 0; padding: 24px 16px; color: var(--muted); text-align: center; }
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  main { padding: 16px 16px 48px; }
+  .filters { position: static; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .row { grid-template-columns: 96px 1fr; }
   .row .val { grid-column: 1 / -1; text-align: left; }
-  .item summary { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-  .item summary span:nth-child(2) { flex-basis: 100%; order: -1; }
   .cost i { display: none; }
+  .item dl { grid-template-columns: 1fr; padding-left: 16px; }
 }
 </style>
 </head>
 <body>
 <main></main>
-<!-- delegate.py가 쌓는 기록 파일 (git 제외), 없으면 빈 화면 안내 표시 -->
-<script src="../logs/delegate-usage.js"></script>
+<!-- delegate.py가 기록을 쌓은 컴퓨터 목록 (git 제외, 구글 드라이브로 컴퓨터 사이 공유), 없으면 빈 화면 안내 표시 -->
+<script src="../logs/machines.js"></script>
 <script>
 const TASK_NAMES = {extract: "단순 정리", build: "만들기", research: "깊은 조사"};
 const CLASSES = [...Object.keys(TASK_NAMES), "other"];
 const WEEKDAYS = "일월화수목금토";
-const RECENT = 50, HEAT_STEPS = 5;
+const PAGE = 50, HEAT_STEPS = 4, CAL_WEEKS = 53;
 const PERIOD_ROWS = {day: 14, month: 12, year: 10};
+const PERIODS = {today: "오늘", "7d": "최근 7일", "30d": "최근 30일", month: "이번 달", all: "전체 기간"};
+const SORTS = {new: "최신순", old: "오래된순", cost: "비싼순", slow: "오래 걸린순"};
+const ORDER = {
+  new: (a, b) => b.time.localeCompare(a.time),
+  old: (a, b) => a.time.localeCompare(b.time),
+  cost: (a, b) => b.cost_usd - a.cost_usd,
+  slow: (a, b) => b.seconds - a.seconds,
+};
+// 아낀 돈 계산용 세션 모델(Opus 5.5) API 요금, 100만 토큰당 달러 (입력, 출력), delegate.py의 PRICES와 같은 값 유지
+const SESSION_PRICE = [4, 20];
+// 컴퓨터별 월 기록 파일의 첫 달 (install.sh가 예전 기록을 옮기는 달과 같은 값 유지)
+const FIRST_MONTH = "2026-12";
+// 필터 기본값 (필터 지우기와 바뀐 필터 확인 기준)
+const FILTERS = {period: "month", task: "", status: "", machine: "", slot: "", q: ""};
+const state = {...FILTERS, sort: "new", tab: "day", shown: PAGE, back: "month"};
+let rows = [];
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => v.toLocaleString("en-US");
 const usd = (v) => v >= 1 ? `$${v.toFixed(2)}` : v > 0 && v < 0.001 ? "$0.001 미만" : `$${v.toFixed(3)}`;
 const cost = (g) => g.reduce((sum, r) => sum + r.cost_usd, 0);
+const direct = (g) => g.reduce((sum, r) => sum + (r.input_tokens * SESSION_PRICE[0] + r.output_tokens * SESSION_PRICE[1]) / 1e6, 0);
+// 같은 요금 작업의 0달러가 부동소수점 오차로 음수나 0.001 미만으로 보이는 현상 방지
+const saved = (g) => Math.round((direct(g) - cost(g)) * 1e6) / 1e6;
 const taskName = (t) => TASK_NAMES[t] || t;
 const taskClass = (t) => TASK_NAMES[t] ? t : "other";
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const isDay = (p) => /^\d{4}-\d{2}-\d{2}$/.test(p);
+const slotOf = (r) => `${new Date(r.time).getDay()}-${Number(r.time.slice(11, 13))}`;
+const slotName = (s) => `${WEEKDAYS[s.split("-")[0]]}요일 ${s.split("-")[1]}시`;
+const keyOf = (r) => `${r.machine}/${r.id || r.time}`;
+// 기록별 파일의 지시문과 결과, 그 파일이 없는 예전 기록은 기록 줄의 지시문 앞부분 사용
+const textOf = (r) => (window.texts || {})[`${r.machine}/${r.id}`] || r;
+const box = (title, side, body) => `<section class="box"><div class="box-head"><h2>${title}</h2>${side}</div><div class="box-body">${body}</div></section>`;
+
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return ymd(d);
+}
+
+function dayName(k) {
+  const d = new Date(`${k}T00:00:00`);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+}
 
 function took(seconds) {
   const s = Math.round(seconds), m = Math.floor(s / 60);
@@ -102,8 +170,7 @@ function took(seconds) {
 }
 
 function attached(r) {
-  const parts = [["files", "파일", "개"], ["images", "이미지", "장"]].filter(([k]) => r[k]).map(([k, label, unit]) => `${label} ${num(r[k])}${unit}`);
-  return parts.join(", ") || "첨부 없음";
+  return [["files", "파일", "개"], ["images", "이미지", "장"]].filter(([k]) => r[k]).map(([k, label, unit]) => `${label} ${num(r[k])}${unit}`).join(", ");
 }
 
 function when(r) {
@@ -121,12 +188,42 @@ function groupBy(rows, key) {
   return groups;
 }
 
+function range(p) {
+  const today = ymd(new Date());
+  if (isDay(p)) return [p, p];
+  return {today: [today, today], "7d": [daysAgo(6), today], "30d": [daysAgo(29), today], month: [`${today.slice(0, 7)}-01`, today], all: ["", ""]}[p];
+}
+
+const hay = new WeakMap();
+function haystack(r) {
+  if (!hay.has(r)) {
+    const t = textOf(r);
+    hay.set(r, [t.prompt, t.result, ...(t.paths || []), r.error].filter(Boolean).join("\n").toLowerCase());
+  }
+  return hay.get(r);
+}
+
+// 잔디는 기간, 요일과 시간 칸은 시간대 조건 제외 (고른 칸 밖의 칸도 계속 표시)
+function pick(skip) {
+  const [from, to] = range(state.period);
+  const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    const day = r.time.slice(0, 10);
+    return (skip === "period" || ((!from || day >= from) && (!to || day <= to))) &&
+      (!state.task || r.task === state.task) &&
+      (!state.status || (state.status === "fail") === Boolean(r.error)) &&
+      (!state.machine || r.machine === state.machine) &&
+      (skip === "slot" || !state.slot || slotOf(r) === state.slot) &&
+      terms.every((t) => haystack(r).includes(t));
+  });
+}
+
 // 조각 순서는 CLASSES 고정, 종류가 빠져도 남은 종류의 색 유지
 function segments(g, size) {
   return CLASSES.map((cls) => {
     const part = g.filter((r) => taskClass(r.task) === cls);
     if (!part.length) return "";
-    const tip = `${TASK_NAMES[cls] || "기타"}: ${usd(cost(part))}, ${num(part.length)}번`;
+    const tip = `${TASK_NAMES[cls] || "기타"}: ${num(part.length)}번, 쓴 돈 ${usd(cost(part))}, 아낀 돈 ${usd(saved(part))}`;
     return `<div class="${cls}" style="flex:${Math.max(size(part), 1e-9)}" title="${tip}"></div>`;
   }).join("");
 }
@@ -136,22 +233,26 @@ function legend(rows) {
   return `<div class="legend">${CLASSES.filter((c) => used.has(c)).map((c) => `<span><i class="dot ${c}"></i>${TASK_NAMES[c] || "기타"}</span>`).join("")}</div>`;
 }
 
-function tiles(rows, month) {
-  const total = cost(rows), fails = rows.filter((r) => r.error).length, ok = rows.length - fails;
+function tiles(sel, wide) {
+  const n = sel.length, fails = sel.filter((r) => r.error).length, ok = n - fails;
+  // 기간 선택 시 같은 조건의 전체 기간 값을 비교로 표시
+  const whole = (v) => state.period === "all" ? "" : `전체 기간 ${v}`;
   const split = `<div class="split"><div class="good" style="flex:${ok}"></div>${fails ? `<div class="crit" style="flex:${fails}"></div>` : ""}</div>`;
   const items = [
-    ["이번 달 쓴 돈", usd(cost(month)), `지금까지 모두 ${usd(total)}`],
-    ["이번 달 맡긴 횟수", `${num(month.length)}번`, `지금까지 모두 ${num(rows.length)}번`],
-    ["1번 맡길 때 평균", usd(total / rows.length), `가장 비쌌던 1번 ${usd(Math.max(...rows.map((r) => r.cost_usd)))}`],
-    ["성공한 비율", `${Math.round(ok / rows.length * 100)}%`, `${split}✓ 성공 ${num(ok)} · ✕ 실패 ${num(fails)}`],
+    ["쓴 돈", usd(cost(sel)), whole(usd(cost(wide)))],
+    ["세션이 했다면", usd(direct(sel)), whole(usd(direct(wide)))],
+    ["아낀 돈", usd(saved(sel)), whole(usd(saved(wide)))],
+    ["맡긴 횟수", `${num(n)}번`, whole(`${num(wide.length)}번`)],
+    ["한 번 맡길 때 평균", n ? usd(cost(sel) / n) : "-", n ? `가장 비쌌던 일 ${usd(Math.max(...sel.map((r) => r.cost_usd)))}` : ""],
+    ["성공률", n ? `${Math.round(ok / n * 100)}%` : "-", n ? `${split}성공 ${num(ok)}번, 실패 ${num(fails)}번` : ""],
   ];
   return `<div class="tiles">${items.map(([k, v, s]) => `<div class="tile"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join("")}</div>`;
 }
 
-function failures(rows) {
-  const bad = rows.filter((r) => r.error).slice(-5).reverse();
+function failures(sel) {
+  const bad = sel.filter((r) => r.error).slice(-5).reverse();
   if (!bad.length) return "";
-  return `<div class="fails"><b>✕ 실패한 일이 있어요</b> (최근 ${bad.length}건)<ul>${bad.map((r) => `<li>${when(r)} ${esc(taskName(r.task))}: ${esc(r.error)}</li>`).join("")}</ul></div>`;
+  return `<div class="fails"><b>최근 실패 ${bad.length}건</b><ul>${bad.map((r) => `<li>${when(r)} ${esc(taskName(r.task))}: ${esc(r.error)}</li>`).join("")}</ul></div>`;
 }
 
 function bars(groups) {
@@ -159,32 +260,40 @@ function bars(groups) {
   return groups.map(([name, sub, g]) =>
     `<div class="row"><div>${esc(name)} <small>${esc(sub)}</small></div>` +
     `<div class="track"><div class="stack" style="width:${(cost(g) / top * 100).toFixed(1)}%">${segments(g, cost)}</div></div>` +
-    `<div class="val">${usd(cost(g))} <span>· ${num(g.length)}번</span></div></div>`).join("");
+    `<div class="val" title="아낀 돈 ${usd(saved(g))}">${usd(cost(g))} <span>· ${num(g.length)}번</span></div></div>`).join("");
 }
 
-function periods(rows) {
+function periods(sel) {
   const thisYear = String(new Date().getFullYear());
   const group = (size, limit, label) => {
-    const groups = groupBy(rows, (r) => r.time.slice(0, size));
+    const groups = groupBy(sel, (r) => r.time.slice(0, size));
     return bars([...groups.keys()].sort().reverse().slice(0, limit).map((k) => [...label(k), groups.get(k)]));
   };
   const day = (k) => {
     const d = new Date(`${k}T00:00:00`);
     return [`${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS[d.getDay()]})`, k.startsWith(thisYear) ? "" : k.slice(0, 4)];
   };
-  const panels = [
-    ["day", "일", group(10, PERIOD_ROWS.day, day)],
-    ["month", "월", group(7, PERIOD_ROWS.month, (k) => [`${k.slice(0, 4)}년 ${Number(k.slice(5))}월`, ""])],
-    ["year", "년", group(4, PERIOD_ROWS.year, (k) => [`${k}년`, ""])],
-  ];
-  const tabs = panels.map(([key, name]) => `<input type="radio" name="p" id="p-${key}"${key === "day" ? " checked" : ""}><label for="p-${key}">${name}</label>`).join("");
-  return `<div class="tabs">${tabs}${panels.map(([key, , html]) => `<div class="panel ${key}">${html}</div>`).join("")}</div>`;
+  const panels = {
+    day: ["일", () => group(10, PERIOD_ROWS.day, day)],
+    month: ["월", () => group(7, PERIOD_ROWS.month, (k) => [`${k.slice(0, 4)}년 ${Number(k.slice(5))}월`, ""])],
+    year: ["년", () => group(4, PERIOD_ROWS.year, (k) => [`${k}년`, ""])],
+  };
+  const tabs = Object.entries(panels).map(([k, [name]]) => `<button type="button" data-tab="${k}" aria-pressed="${state.tab === k}">${name}</button>`).join("");
+  return box("기간별 쓴 돈", `<div class="seg">${tabs}</div>`, legend(sel) + panels[state.tab][1]());
 }
 
+function heatCell(cls, value, g, top, selected, attr, name) {
+  const tip = `${name}: ${g.length ? `${num(g.length)}번, 쓴 돈 ${usd(cost(g))}, 아낀 돈 ${usd(saved(g))}` : "기록 없음"}`;
+  if (!g.length) return `<div class="${cls}" title="${tip}"></div>`;
+  return `<button type="button" class="${cls} g${Math.ceil(g.length * HEAT_STEPS / top)}${selected ? " sel" : ""}" data-${attr}="${value}" title="${tip}" aria-label="${tip}" aria-pressed="${selected}"></button>`;
+}
+
+const scale = (top) => `<div class="scale">0번 <i class="d"></i>${Array.from({length: HEAT_STEPS}, (_, i) => `<i class="d g${i + 1}"></i>`).join("")} ${num(top)}번</div>`;
+
 // 위는 시간대별 횟수 기둥, 아래는 요일과 시간대가 만나는 칸의 진하기
-function hours(rows) {
-  const byHour = groupBy(rows, (r) => Number(r.time.slice(11, 13)));
-  const byCell = groupBy(rows, (r) => `${new Date(r.time).getDay()}-${Number(r.time.slice(11, 13))}`);
+function hours(g0) {
+  const byHour = groupBy(g0, (r) => Number(r.time.slice(11, 13)));
+  const byCell = groupBy(g0, slotOf);
   const top = Math.max(...[...byHour.values()].map((g) => g.length));
   const peak = [...byHour.keys()].reduce((a, b) => byHour.get(b).length > byHour.get(a).length ? b : a);
   const cellTop = Math.max(...[...byCell.values()].map((g) => g.length));
@@ -193,70 +302,250 @@ function hours(rows) {
     const g = byHour.get(h) || [];
     const label = h === peak ? `<span class="peak">${num(g.length)}번</span>` : "";
     const col = g.length ? `<div class="col" style="height:${(g.length / top * 80).toFixed(1)}%">${segments(g, (p) => p.length)}</div>` : "";
-    out += `<div class="plot" title="${h}시: ${num(g.length)}번, ${usd(cost(g))}">${label}${col}</div>`;
+    out += `<div class="plot" title="${h}시: ${num(g.length)}번, 쓴 돈 ${usd(cost(g))}, 아낀 돈 ${usd(saved(g))}">${label}${col}</div>`;
   }
   out += "<div></div>";
   for (let h = 0; h < 24; h++) out += `<div class="tick">${h % 3 === 0 ? h : ""}</div>`;
-  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+  for (let d = 0; d < 7; d++) {
     out += `<div class="day">${WEEKDAYS[d]}</div>`;
-    for (let h = 0; h < 24; h++) {
-      const g = byCell.get(`${d}-${h}`) || [];
-      const lv = g.length ? ` lv${Math.ceil(g.length * HEAT_STEPS / cellTop)}` : "";
-      out += `<div class="cell${lv}" title="${WEEKDAYS[d]}요일 ${h}시: ${num(g.length)}번, ${usd(cost(g))}"></div>`;
+    for (let h = 0; h < 24; h++) out += heatCell("cell", `${d}-${h}`, byCell.get(`${d}-${h}`) || [], cellTop, state.slot === `${d}-${h}`, "slot", `${WEEKDAYS[d]}요일 ${h}시`);
+  }
+  return box("시간대별 맡긴 횟수", "<small>칸을 누르면 그 시간 기록만 보기</small>",
+    `<p class="note">위 막대는 시간대별, 아래 칸은 요일과 시간대별 (진할수록 많음)</p>${legend(g0)}<div class="hours">${out}</div>${scale(cellTop)}`);
+}
+
+function calendar(g0) {
+  const byDay = groupBy(g0, (r) => r.time.slice(0, 10));
+  const now = new Date(), today = ymd(now), days = [];
+  for (const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() - (CAL_WEEKS - 1) * 7); ymd(d) <= today; d.setDate(d.getDate() + 1)) days.push(ymd(d));
+  const counts = days.map((k) => (byDay.get(k) || []).length);
+  const top = Math.max(0, ...counts), total = counts.reduce((a, b) => a + b, 0);
+  let out = "<div></div>";
+  for (let w = 0; w < 7; w++) out += `<div>${w % 2 ? WEEKDAYS[w] : ""}</div>`;
+  days.forEach((k, i) => {
+    // 달이 바뀐 첫 주 열에 달 이름 표시
+    if (i % 7 === 0) out += `<div class="mon">${i && k.slice(5, 7) !== days[i - 7].slice(5, 7) ? `${Number(k.slice(5, 7))}월` : ""}</div>`;
+    out += heatCell("d", k, byDay.get(k) || [], top, state.period === k, "day", dayName(k));
+  });
+  return box(`지난 1년 ${num(total)}번 맡김`, "<small>칸을 누르면 그날 기록만 보기</small>",
+    `<div class="cal-scroll"><div class="cal">${out}</div></div>${scale(top)}`);
+}
+
+function byTask(sel) {
+  const groups = [...groupBy(sel, (r) => r.task)].sort((a, b) => cost(b[1]) - cost(a[1]));
+  // 종류 하나일 때 숨김 (막대 하나짜리 그래프, 같은 값은 위 숫자 칸에 표시)
+  if (groups.length < 2) return "";
+  return box("종류별 쓴 돈", "", bars(groups.map(([task, g]) => [taskName(task), task, g])));
+}
+
+function item(r, top) {
+  const t = textOf(r), files = attached(r);
+  const title = String(t.prompt || "").trim().split("\n")[0];
+  const mark = r.error ? '<span class="bad" title="실패">✕</span>' : '<span class="ok" title="성공">✓</span>';
+  const opts = [["반값 일괄 처리 (batch)", r.batch], ["웹 페이지 읽기 (web)", r.web]].filter(([, on]) => on).map(([n]) => n).join(", ") || "없음";
+  const block = (text) => text == null ? "저장된 내용 없음" : `<pre>${esc(text)}</pre>`;
+  const details = [
+    ["지시문", block(t.prompt)],
+    ...(t.paths?.length ? [["첨부 파일", block(t.paths.join("\n"))]] : []),
+    ["결과", block(t.result)],
+    ["모델", esc(r.model)],
+    ["입력", `${num(r.input_tokens)} 토큰`],
+    ["출력", `${num(r.output_tokens)} 토큰`],
+    ["세션이 했다면", usd(direct([r]))],
+    ["아낀 돈", usd(saved([r]))],
+    ["API 호출", `${num(r.requests)}번`],
+    ["읽은 웹 페이지", `${num(r.web_fetches)}개`],
+    ["옵션", opts],
+    ...(r.machine ? [["컴퓨터", esc(r.machine)]] : []),
+  ];
+  if (r.error) details.unshift(["실패 이유", `<span class="bad">${esc(r.error)}</span>`]);
+  return `<details class="item" data-key="${esc(keyOf(r))}"><summary>${mark}` +
+    `<span><span class="title${title ? "" : " none"}">${esc(title || "지시문 없음")}</span><span class="meta">` +
+    `<span>${when(r)}</span><span class="label"><i class="dot ${taskClass(r.task)}"></i>${esc(taskName(r.task))}</span>` +
+    `${files ? `<span>${files}</span>` : ""}<span>${took(r.seconds)}</span></span></span>` +
+    `<span class="r cost">${usd(r.cost_usd)}<i style="width:${Math.round(r.cost_usd / top * 100)}%"></i></span></summary>` +
+    `<dl>${details.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
+}
+
+function list(sel) {
+  const shown = sel.slice(0, state.shown), more = sel.length - shown.length;
+  const top = Math.max(0, ...shown.map((r) => r.cost_usd)) || 1;
+  const sorts = Object.entries(SORTS).map(([k, name]) => `<option value="${k}"${state.sort === k ? " selected" : ""}>${name}</option>`).join("");
+  return `<section class="box" id="list"><div class="box-head"><h2>기록 ${num(sel.length)}건</h2><select name="sort" aria-label="정렬">${sorts}</select></div>` +
+    (shown.length ? shown.map((r) => item(r, top)).join("") : '<p class="empty">조건에 맞는 기록 없음</p>') +
+    (more > 0 ? `<div class="box-foot"><button type="button" data-more>${num(Math.min(more, PAGE))}건 더 보기 (남은 ${num(more)}건)</button></div>` : "") +
+    "</section>";
+}
+
+function renderView() {
+  const sel = pick(), wide = pick("period"), hourRows = pick("slot");
+  const fails = sel.filter((r) => r.error).length;
+  const label = PERIODS[state.period] || dayName(state.period);
+  const narrowed = state.task || state.status || state.machine || state.slot || state.q;
+  const head = sel.length
+    ? `${label} ${num(sel.length)}번 맡겨 ${usd(cost(sel))} 쓰고 ${usd(saved(sel))} 절약, ${fails ? `실패 ${num(fails)}번` : "실패 없음"}`
+    : `${label} ${narrowed ? "조건에 맞는 기록" : "맡긴 일"} 없음${state.period === "all" ? "" : `, 전체 기간 ${num(wide.length)}번`}`;
+  return `<p class="summary">${head}</p>` +
+    '<p class="note">금액은 토큰 수로 계산한 추정값, 실제 청구액은 Claude Console에서 확인. 아낀 돈은 같은 토큰을 세션 모델(Opus 5.5) API 요금으로 계산한 금액과 쓴 돈의 차이</p>' +
+    failures(sel) + tiles(sel, wide) +
+    (sel.length ? periods(sel) : "") +
+    (hourRows.length ? hours(hourRows) : "") +
+    (sel.length ? byTask(sel) : "") +
+    calendar(wide) + list([...sel].sort(ORDER[state.sort]));
+}
+
+function controls() {
+  const tasks = [...new Set(rows.map((r) => r.task))].sort((a, b) => CLASSES.indexOf(taskClass(a)) - CLASSES.indexOf(taskClass(b)));
+  const machines = [...new Set(rows.map((r) => r.machine).filter(Boolean))];
+  const select = (name, label, options) => `<select name="${name}" aria-label="${label}">` +
+    options.map(([v, text]) => `<option value="${esc(v)}"${state[name] === v ? " selected" : ""}>${esc(text)}</option>`).join("") + "</select>";
+  return '<div class="filters" role="search">' +
+    select("period", "기간", Object.entries(PERIODS)) +
+    select("task", "종류", [["", "종류 전체"], ...tasks.map((t) => [t, taskName(t)])]) +
+    select("status", "상태", [["", "상태 전체"], ["ok", "성공"], ["fail", "실패"]]) +
+    select("machine", "컴퓨터", [["", "컴퓨터 전체"], ...machines.map((m) => [m, m])]) +
+    '<input type="search" name="q" placeholder="지시문, 결과, 실패 이유 검색" aria-label="검색" autocomplete="off"><span id="chips"></span></div>';
+}
+
+function chips() {
+  const changed = Object.keys(FILTERS).some((k) => state[k] !== FILTERS[k]);
+  return (state.slot ? `<button type="button" data-clear="slot" aria-label="${slotName(state.slot)} 선택 해제">${slotName(state.slot)} ✕</button>` : "") +
+    (changed ? '<button type="button" class="link" data-clear="all">필터 지우기</button>' : "");
+}
+
+// 다시 그리지 않는 필터 줄의 값 맞추기, 잔디에서 고른 날은 기간 목록에 추가 (검색창 입력 중 초점 유지)
+function syncControls() {
+  const period = document.querySelector('select[name="period"]');
+  let picked = period.querySelector("[data-picked]");
+  if (isDay(state.period)) {
+    if (!picked) {
+      picked = document.createElement("option");
+      picked.dataset.picked = "";
+      period.append(picked);
+    }
+    picked.value = state.period;
+    picked.textContent = dayName(state.period);
+  } else picked?.remove();
+  for (const s of document.querySelectorAll(".filters select")) s.value = state[s.name];
+  document.querySelector("#chips").innerHTML = chips();
+}
+
+function focusKey(el) {
+  const attr = ["name", "data-day", "data-slot", "data-tab", "data-more"].find((a) => el.hasAttribute(a));
+  return attr ? `[${attr}="${el.getAttribute(attr)}"]` : "";
+}
+
+let seq = 0;
+async function update() {
+  const run = ++seq, view = document.querySelector("#view");
+  view.classList.add("busy");
+  if (state.q) await loadTexts(rows);
+  await loadTexts(pick().sort(ORDER[state.sort]).slice(0, state.shown));
+  // 마지막 호출만 그리기 (불러오는 사이 조건이 또 바뀐 경우)
+  if (run !== seq) return;
+  // 다시 그린 뒤 펼친 기록, 잔디 가로 스크롤, 키보드 초점 복원
+  const open = new Set([...view.querySelectorAll("details[open]")].map((d) => d.dataset.key));
+  const scroll = view.querySelector(".cal-scroll")?.scrollLeft;
+  const focus = view.contains(document.activeElement) ? focusKey(document.activeElement) : "";
+  syncControls();
+  view.innerHTML = renderView();
+  view.classList.remove("busy");
+  for (const d of view.querySelectorAll("details[data-key]")) d.open = open.has(d.dataset.key);
+  const cal = view.querySelector(".cal-scroll");
+  if (cal) cal.scrollLeft = scroll ?? cal.scrollWidth;
+  if (focus) view.querySelector(focus)?.focus({preventScroll: true});
+}
+
+let typing;
+document.addEventListener("input", (e) => {
+  if (e.target.name !== "q") return;
+  clearTimeout(typing);
+  typing = setTimeout(() => {
+    state.q = e.target.value.trim();
+    state.shown = PAGE;
+    update();
+  }, 200);
+});
+
+document.addEventListener("change", (e) => {
+  const {name, value} = e.target;
+  if (!["period", "task", "status", "machine", "sort"].includes(name)) return;
+  state[name] = value;
+  if (name !== "sort") state.shown = PAGE;
+  update();
+});
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-day], [data-slot], [data-tab], [data-more], [data-clear]");
+  if (!el) return;
+  const {day, slot, tab, clear} = el.dataset;
+  if (day) {
+    // 같은 날 다시 누를 때 그날을 고르기 전 기간으로 복귀
+    if (state.period === day) state.period = state.back;
+    else {
+      if (!isDay(state.period)) state.back = state.period;
+      state.period = day;
+    }
+  } else if (slot) state.slot = state.slot === slot ? "" : slot;
+  else if (tab) state.tab = tab;
+  else if (clear === "slot") state.slot = "";
+  else if (clear === "all") {
+    Object.assign(state, FILTERS);
+    document.querySelector('[name="q"]').value = "";
+  } else state.shown += PAGE;
+  if (day || slot || clear) state.shown = PAGE;
+  // 요일과 시간 칸 선택 후 목록으로 이동 (목록과 멀리 떨어진 그래프)
+  update().then(() => slot && state.slot && document.querySelector("#list").scrollIntoView({behavior: "smooth"}));
+});
+
+function months() {
+  const out = [];
+  for (const d = new Date(`${FIRST_MONTH}-01T00:00:00`); d <= new Date(); d.setMonth(d.getMonth() + 1)) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+// 파일 이름으로 기록 불러오기 (서버 없이 연 페이지는 폴더 목록 읽기 불가), 없는 파일은 건너뜀
+function load(src) {
+  return new Promise((done) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = s.onerror = done;
+    document.body.append(s);
+  });
+}
+
+// 지시문과 결과는 목록에 보이는 기록과 검색할 때만 불러오기
+const loading = new Map();
+function loadTexts(list) {
+  return Promise.all(list.filter((r) => r.id).map((r) => {
+    const key = `${r.machine}/${r.id}`;
+    if (!loading.has(key)) loading.set(key, load(`../logs/${r.machine}/${r.time.slice(0, 7)}/${r.id}.js`));
+    return loading.get(key);
+  }));
+}
+
+(async () => {
+  // 동시에 처음 기록한 실행들의 컴퓨터 이름 중복 등록 제거
+  for (const machine of new Set(window.machines || [])) {
+    for (const month of months()) {
+      // 컴퓨터 이름이 없는 예전 기록에 그 파일을 쓴 컴퓨터 이름 채우기 (한 파일씩 불러와 어느 파일의 기록인지 구분)
+      const before = (window.rows || []).length;
+      await load(`../logs/${machine}/${month}.js`);
+      for (const r of (window.rows || []).slice(before)) r.machine ||= machine;
     }
   }
-  let scale = "";
-  for (let n = 1; n <= HEAT_STEPS; n++) scale += `<i class="lv${n}"></i>`;
-  return `<div class="hours">${out}</div><div class="scale">0번 <i></i>${scale} ${num(cellTop)}번</div>`;
-}
-
-function byTask(rows) {
-  const groups = [...groupBy(rows, (r) => r.task)].sort((a, b) => cost(b[1]) - cost(a[1]));
-  return bars(groups.map(([task, g]) => [taskName(task), task, g]));
-}
-
-function recent(rows) {
-  const shown = rows.slice(-RECENT).reverse();
-  const top = Math.max(...shown.map((r) => r.cost_usd)) || 1;
-  return shown.map((r) => {
-    const state = r.error ? '<span class="bad" title="실패">✕</span>' : '<span class="ok" title="성공">✓</span>';
-    const opts = [["반값 대기 처리 (batch)", r.batch], ["웹 페이지 읽기 (web)", r.web]].filter(([, on]) => on).map(([n]) => n).join(", ") || "없음";
-    const details = [
-      ["지시문 앞부분", esc(r.prompt)],
-      ["사용한 모델", esc(r.model)],
-      ["읽은 양", `${num(r.input_tokens)} 토큰`],
-      ["쓴 양", `${num(r.output_tokens)} 토큰`],
-      ["API 호출", `${num(r.requests)}번`],
-      ["읽은 웹 페이지", `${num(r.web_fetches)}개`],
-      ["옵션", opts],
-    ];
-    if (r.error) details.unshift(["실패 이유", `<span class="bad">${esc(r.error)}</span>`]);
-    return `<details class="item"><summary><span>${when(r)}</span>` +
-      `<span><i class="dot ${taskClass(r.task)}"></i>${esc(taskName(r.task))} <small>${attached(r)}</small></span>` +
-      `<span class="r">${took(r.seconds)}</span>` +
-      `<span class="r cost">${usd(r.cost_usd)}<i style="width:${Math.round(r.cost_usd / top * 100)}%"></i></span>` +
-      `<span class="r">${state}</span></summary>` +
-      `<dl>${details.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
-  }).join("");
-}
-
-function render(rows) {
-  if (!rows.length) return '<h1>아직 기록이 없어요</h1><p class="note">delegate.py를 한 번 실행한 뒤 새로고침하세요.</p>';
-  const now = new Date();
-  const month = rows.filter((r) => r.time.startsWith(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`));
-  const headline = month.length
-    ? `이번 달 ${num(month.length)}번 맡겼고 ${usd(cost(month))} 썼어요. 실패 ${num(month.filter((r) => r.error).length)}번.`
-    : `이번 달은 아직 맡긴 일이 없어요. 지금까지 모두 ${num(rows.length)}번 맡겼어요.`;
-  return `<h1>${headline}</h1>` +
-    '<p class="note">돈은 사용량으로 계산한 예상값이에요. 실제 청구액은 Claude Console에서 확인하세요.</p>' +
-    failures(rows) + tiles(rows, month) +
-    "<h2>언제 얼마나 썼나</h2>" + legend(rows) + periods(rows) +
-    '<h2>몇 시에 많이 맡겼나</h2><p class="note">위 기둥은 시간대별 횟수, 아래 칸은 요일별로 진할수록 많이 맡긴 시간이에요.</p>' + hours(rows) +
-    "<h2>어떤 일에 썼나</h2>" + byTask(rows) +
-    `<h2>최근 맡긴 일 ${Math.min(rows.length, RECENT)}건</h2><p class="note">줄을 누르면 자세한 내용이 펼쳐져요.</p>` + recent(rows);
-}
-
-document.querySelector("main").innerHTML = render(window.rows || []);
+  // 컴퓨터별, 달별로 나눠 불러온 기록의 시간순 정렬
+  rows = (window.rows || []).sort((a, b) => a.time.localeCompare(b.time));
+  const main = document.querySelector("main");
+  if (!rows.length) {
+    main.innerHTML = '<h1>아직 기록 없음</h1><p class="note">delegate.py 실행 후 새로고침</p>';
+    return;
+  }
+  main.innerHTML = `<h1>위임 사용 기록</h1>${controls()}<div id="view"></div>`;
+  update();
+})();
 </script>
 </body>
 </html>

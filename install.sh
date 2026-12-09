@@ -303,6 +303,64 @@ configure_allow_setting() {
   echo "  허용 목록 설정 완료: $target_json"
 }
 
+# 여러 컴퓨터의 위임 사용 기록을 한 대시보드에서 보도록 logs를 구글 드라이브 앱 폴더에 연결
+link_usage_logs() {
+  local logs="$SCRIPT_DIR/logs" machine
+  machine="$(scutil --get LocalHostName)"
+
+  # 예전 한 파일 기록을 이 컴퓨터의 첫 달 파일로 이동 (usage.html의 FIRST_MONTH와 같은 달)
+  if [ ! -L "$logs" ] && [ -f "$logs/delegate-usage.js" ]; then
+    mkdir -p "$logs/$machine"
+    cat "$logs/delegate-usage.js" >> "$logs/$machine/2026-12.js"
+    rm "$logs/delegate-usage.js"
+    echo "  예전 기록 이동: $logs/$machine/2026-12.js"
+  fi
+
+  local my_drive="" acct name
+  # 내 드라이브 폴더 이름은 언어 설정에 따라 다름
+  for acct in "$HOME"/Library/CloudStorage/GoogleDrive-*; do
+    for name in "내 드라이브" "My Drive"; do
+      if [ -d "$acct/$name" ]; then
+        my_drive="$acct/$name"
+        break 2
+      fi
+    done
+  done
+  if [ -z "$my_drive" ]; then
+    echo "  건너뜀: 구글 드라이브 앱을 찾지 못해 이 컴퓨터에만 기록"
+    return 0
+  fi
+
+  local target="$my_drive/claude-cli-setup/logs"
+  if [ -L "$logs" ] && [ "$logs" -ef "$target" ]; then
+    echo "  이미 연결됨: $logs"
+    return 0
+  fi
+  mkdir -p "$target"
+
+  if [ -d "$logs" ] && [ ! -L "$logs" ]; then
+    if [ -d "$logs/$machine" ]; then
+      # 드라이브에 같은 컴퓨터 이름 폴더가 있으면 덮어쓰지 않도록 멈춤
+      if [ -e "$target/$machine" ]; then
+        echo "  멈춤: 드라이브에 $machine 기록 폴더가 이미 있어 연결하지 않음 ($logs 확인 필요)" >&2
+        return 1
+      fi
+      mv "$logs/$machine" "$target/$machine"
+      # 대시보드가 바로 이 컴퓨터 기록을 읽도록 delegate.py와 같은 형식으로 컴퓨터 이름 등록
+      local line="(window.machines = window.machines || []).push(\"$machine\");"
+      grep -qxF "$line" "$target/machines.js" 2>/dev/null || echo "$line" >> "$target/machines.js"
+    fi
+    rm -f "$logs/machines.js" "$logs/.DS_Store"
+    if ! rmdir "$logs" 2>/dev/null; then
+      echo "  멈춤: $logs 에 다른 파일이 있어 연결하지 않음" >&2
+      return 1
+    fi
+  fi
+
+  ln -sfn "$target" "$logs"
+  echo "  연결 완료: $logs -> $target"
+}
+
 if [ "$INSTALL_RULES" = true ]; then
   link_group "규칙" \
     "$SCRIPT_DIR/rules/RULES.md"$'\t'"$HOME/.claude/CLAUDE.md"
@@ -352,4 +410,7 @@ if [ "$INSTALL_SCRIPTS" = true ]; then
 
   echo "==> settings.json에 위임 스크립트 실행 허용 등록 중"
   configure_allow_setting "$HOME/.claude/settings.json" "Bash(~/.claude/scripts/delegate.py *)"
+
+  echo "==> 위임 사용 기록 구글 드라이브 연결 중"
+  link_usage_logs
 fi

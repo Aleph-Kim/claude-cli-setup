@@ -7,6 +7,9 @@ import argparse
 import base64
 import io
 import json
+import os
+import socket
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -19,7 +22,7 @@ from PIL import Image
 
 # ~/.claude/scripts의 링크를 따라가 저장소 루트의 .env 사용
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
-LOG_PATH = ENV_PATH.parent / "logs" / "delegate-usage.js"
+LOG_DIR = ENV_PATH.parent / "logs"
 
 # 작업 유형별 모델 고정 (실패해도 상위 모델 재시도 없음)
 TASKS = {
@@ -283,6 +286,29 @@ def run_batch(client, cfg, texts: list[str], tools: list[dict], stats: dict) -> 
     return outputs, failed
 
 
+def write_log(now: datetime, record: dict, texts: dict) -> None:
+    """
+    scripts/usage.html용 사용 기록 저장, 구글 드라이브로 여러 컴퓨터가 함께 쓰는 logs에서 두 컴퓨터가 같은 파일을 고치지 않도록 컴퓨터 이름 폴더에 저장
+    """
+    # 네트워크에 따라 바뀌는 호스트 이름 대신 맥의 고정 이름 사용
+    machine = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip() or socket.gethostname()
+    rid, month = f"{now:%Y%m%d-%H%M%S}-{os.getpid()}", f"{now:%Y-%m}"
+    folder = LOG_DIR / machine
+    (folder / month).mkdir(parents=True, exist_ok=True)
+    js = lambda value: json.dumps(value, ensure_ascii=False)
+    # 지시문과 결과의 기록별 파일 분리, 드라이브 앱이 고칠 때마다 통째로 다시 올리는 월별 파일을 작게 유지
+    key = f"{machine}/{rid}"
+    (folder / month / f"{rid}.js").write_text(f"(window.texts = window.texts || {{}})[{js(key)}] = {js(texts)};\n", encoding="utf-8")
+    with (folder / f"{month}.js").open("a", encoding="utf-8") as f:
+        # scripts/usage.html이 서버 없이 script 태그로 바로 읽도록 JS 한 줄로 저장
+        f.write(f"(window.rows = window.rows || []).push({js({**record, 'machine': machine, 'id': rid})});\n")
+    # 폴더 목록을 읽지 못하는 대시보드가 불러올 컴퓨터 이름 등록 (install.sh도 같은 형식으로 등록)
+    machines, line = LOG_DIR / "machines.js", f"(window.machines = window.machines || []).push({js(machine)});\n"
+    if not machines.is_file() or line not in machines.read_text(encoding="utf-8"):
+        with machines.open("a", encoding="utf-8") as f:
+            f.write(line)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="토큰이 많이 드는 작업을 Claude API 크레딧으로 위임")
     parser.add_argument("--task", required=True, choices=TASKS)
@@ -308,7 +334,7 @@ def main() -> None:
     client = anthropic.Anthropic(api_key=load_key())
     failed = False
     stats = {"requests": 0, "input_tokens": 0, "output_tokens": 0, "web_fetches": 0, "cost_usd": 0.0}
-    started, error = time.time(), None
+    started, error, result = time.time(), None, None
     try:
         try:
             if args.task == "extract":
@@ -333,13 +359,18 @@ def main() -> None:
             sys.exit(f"API 오류 ({e.status_code}): {e.message}")
         except anthropic.APIConnectionError:
             sys.exit("네트워크 연결 실패")
+        if len(outputs) == 1:
+            result = outputs[0]
+        else:
+            result = "\n\n".join(f"## 부분 {i}/{len(outputs)}\n\n{o}" for i, o in enumerate(outputs, 1))
     except BaseException as e:
         error = str(e.code) if isinstance(e, SystemExit) else type(e).__name__
         raise
     finally:
+        now = datetime.now()
         # 중간에 실패해도 이미 과금된 요청이 기록에 남도록 종료 직전 기록
         record = {
-            "time": datetime.now().isoformat(timespec="seconds"),
+            "time": now.isoformat(timespec="seconds"),
             "task": args.task,
             "model": cfg["model"],
             "batch": args.batch,
@@ -349,21 +380,12 @@ def main() -> None:
             **stats,
             "seconds": round(time.time() - started, 1),
             "error": error or ("일부 부분 처리 실패" if failed else None),
-            "prompt": " ".join(args.prompt.split())[:80],
         }
         # 기록 실패로 이미 과금된 결과를 잃지 않도록 경고만 출력
         try:
-            LOG_PATH.parent.mkdir(exist_ok=True)
-            with LOG_PATH.open("a", encoding="utf-8") as f:
-                # scripts/usage.html이 서버 없이 script 태그로 바로 읽도록 JS 한 줄로 저장
-                f.write(f"(window.rows = window.rows || []).push({json.dumps(record, ensure_ascii=False)});\n")
+            write_log(now, record, {"prompt": args.prompt, "paths": args.files, "result": result})
         except OSError as e:
             print(f"경고: 사용 기록 저장 실패 ({e})", file=sys.stderr)
-
-    if len(outputs) == 1:
-        result = outputs[0]
-    else:
-        result = "\n\n".join(f"## 부분 {i}/{len(outputs)}\n\n{o}" for i, o in enumerate(outputs, 1))
 
     if args.out:
         out = Path(args.out).expanduser().resolve()
