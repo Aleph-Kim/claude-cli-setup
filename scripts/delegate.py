@@ -23,6 +23,8 @@ from PIL import Image
 # ~/.claude/scripts의 링크를 따라가 저장소 루트의 .env 사용
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 LOG_DIR = ENV_PATH.parent / "logs"
+# 컴퓨터마다 따로 켜고 끄도록 구글 드라이브와 공유하는 logs 대신 저장소 루트에 꺼짐 표시
+OFF_PATH = ENV_PATH.parent / ".delegate-off"
 
 # 작업 유형별 모델 고정 (실패해도 상위 모델 재시도 없음)
 TASKS = {
@@ -311,13 +313,30 @@ def write_log(now: datetime, record: dict, texts: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="토큰이 많이 드는 작업을 Claude API 크레딧으로 위임")
-    parser.add_argument("--task", required=True, choices=TASKS)
-    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--task", choices=TASKS)
+    parser.add_argument("--prompt")
     parser.add_argument("--files", nargs="+", default=[])
     parser.add_argument("--out")
     parser.add_argument("--batch", action="store_true")
     parser.add_argument("--web", action="store_true", help="프롬프트와 파일 속 URL, 읽은 페이지의 링크 읽기 허용")
+    switch = parser.add_mutually_exclusive_group()
+    switch.add_argument("--off", action="store_true", help="이 컴퓨터에서 위임 끄기")
+    switch.add_argument("--on", action="store_true", help="위임 다시 켜기")
     args = parser.parse_args()
+
+    if args.off:
+        OFF_PATH.touch()
+        print("위임을 껐습니다 (켜기: ~/.claude/scripts/delegate.py --on)")
+        return
+    if args.on:
+        OFF_PATH.unlink(missing_ok=True)
+        print("위임을 켰습니다")
+        return
+    # 꺼짐 상태는 API 요청과 사용 기록 전에 종료
+    if OFF_PATH.exists():
+        sys.exit("위임이 꺼져 있습니다 (켜기: ~/.claude/scripts/delegate.py --on)")
+    if args.task is None or args.prompt is None:
+        parser.error("--task와 --prompt가 필요합니다")
 
     docs, images = [], []
     for f in args.files:

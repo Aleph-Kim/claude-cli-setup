@@ -56,6 +56,9 @@ RunCat 연동 설정:
 
 - 원본: `scripts/delegate.py`, 설치 경로: `~/.claude/scripts/delegate.py`
 - 사용법: `delegate.py --task <유형> --prompt "<지시>" [--files <경로...>] [--out <저장 경로>] [--web] [--batch]`
+- 켜고 끄기: 터미널에서 저장소 폴더로 이동 후 `./scripts/delegate.py --off`로 이 컴퓨터에서 끄고 `./scripts/delegate.py --on`으로 다시 켜기
+  - 꺼져 있으면 API를 부르지 않고 바로 멈추고 세션이 직접 처리 (비용과 사용 기록 없음)
+  - 꺼짐 표시는 저장소 루트의 `.delegate-off` 파일 (git 제외, 다른 컴퓨터는 영향 없음)
 - 작업 유형별 모델 고정, 실패나 낮은 품질에도 상위 모델 재시도 없음
 
 | 유형 | 모델 | 용도 |
