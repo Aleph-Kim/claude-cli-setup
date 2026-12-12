@@ -303,6 +303,49 @@ configure_allow_setting() {
   echo "  허용 목록 설정 완료: $target_json"
 }
 
+configure_env_setting() {
+  local target_json="$1"
+  local name="$2"
+  local value="$3"
+
+  mkdir -p "$(dirname "$target_json")"
+  if [ ! -f "$target_json" ]; then
+    echo "{}" > "$target_json"
+  fi
+
+  if command -v jq >/dev/null 2>&1; then
+    if [ "$(jq -r --arg name "$name" '.env[$name] // empty' "$target_json" 2>/dev/null || true)" = "$value" ]; then
+      echo "  이미 설정됨: $target_json"
+      return 0
+    fi
+
+    local tmp
+    tmp="$(mktemp)"
+    if ! jq --arg name "$name" --arg value "$value" '.env[$name] = $value' "$target_json" > "$tmp"; then
+      rm -f "$tmp"
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 env 설정을 건너뜁니다" >&2
+      return 0
+    fi
+    mv "$tmp" "$target_json"
+  elif command -v node >/dev/null 2>&1; then
+    if ! node -e '
+      const fs = require("fs");
+      const p = process.argv[1];
+      const d = JSON.parse(fs.readFileSync(p, "utf-8"));
+      d.env = d.env || {};
+      d.env[process.argv[2]] = process.argv[3];
+      fs.writeFileSync(p, JSON.stringify(d, null, 2) + "\n", "utf-8");
+    ' "$target_json" "$name" "$value" 2>/dev/null; then
+      echo "  경고: $target_json 이 올바른 JSON이 아니어서 env 설정을 건너뜁니다" >&2
+      return 0
+    fi
+  else
+    echo "  경고: jq 또는 node를 찾을 수 없어 $target_json 의 env 설정을 건너뜁니다" >&2
+    return 0
+  fi
+  echo "  env 설정 완료: $target_json"
+}
+
 # 여러 컴퓨터의 위임 사용 기록을 한 대시보드에서 보도록 logs를 구글 드라이브 앱 폴더에 연결
 link_usage_logs() {
   local logs="$SCRIPT_DIR/logs" machine
@@ -367,6 +410,9 @@ if [ "$INSTALL_RULES" = true ]; then
 
   echo "==> settings.json에 응답 언어 설정 등록 중"
   configure_language_setting "$HOME/.claude/settings.json" "korean"
+
+  echo "==> settings.json에 할 일 목록 설정 등록 중"
+  configure_env_setting "$HOME/.claude/settings.json" "CLAUDE_CODE_ENABLE_TODO_TOOLS" "1"
 fi
 
 if [ "$INSTALL_STATUSLINE" = true ]; then

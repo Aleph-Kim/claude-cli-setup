@@ -11,6 +11,7 @@ AI 에이전트의 공통 행동 지침과 원칙을 단일 원본 파일로 관
 - 배포: `~/.claude/CLAUDE.md`로 심볼릭 링크 연결
 - Think Before Coding, Simplicity First, Surgical Changes, 한국어 응답 원칙 등 포함
 - Claude Code 응답 언어: `~/.claude/settings.json`에 `"language": "korean"` 등록
+- 할 일 목록: `~/.claude/settings.json`의 `env`에 `"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"` 등록 (여러 단계 작업의 진행 상황을 체크리스트로 표시)
 
 ### 2. Statusline (`statusline/`)
 터미널 하단의 모델명, 5시간 및 주간 사용량, 초기화 시각 표시
