@@ -76,18 +76,6 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
-## 5. Ask Before Browser Testing
-
-**Never launch Chrome/browser automation to test a change without asking first.**
-
-Before using any `claude-in-chrome` or other browser automation tool (navigating, clicking, logging in, driving a UI) to verify a feature, ask the user for permission first. This applies even when a task or skill (e.g. `/verify`) would otherwise call for driving the app in a browser, with three exceptions that run without asking: the ig-viral skill's research browsing, the hallmark skill's `sloplint.mjs --render` check, and in the ai-video-setup project, opening already-saved local files in a separate headless Chrome to capture media (see that project's CLAUDE.md, user decision 2026-11-27).
-
-- Ask explicitly, e.g. "Can I open Chrome and log into the admin panel to test this?"
-- If permission was already given earlier in the same conversation for the same task, no need to re-ask within that session.
-- Other verification (curl, artisan tinker, running tests, checking logs) doesn't require this - only actual browser automation.
-- This covers every way of touching the user's Chrome, not only browser-automation tools: AppleScript/osascript (`execute javascript`, opening/closing windows or tabs, switching tabs), System Events keystrokes or mouse events, reloading or reconfiguring extensions (`chrome://extensions`, `developerPrivate`), and changing extension shortcuts. Never do any of these without asking first, even to "just reload" a build.
-- Launching a separate test browser (puppeteer, headless Chrome, e2e harnesses) also needs explicit permission each time.
-
 ## 6. Respond in Korean
 
 **All user-visible text output (explanations, summaries, status updates, questions) must always be in Korean, regardless of the language the user writes in, across all projects.**
@@ -120,7 +108,7 @@ Before using any `claude-in-chrome` or other browser automation tool (navigating
 - A leading question, an opinion, or a conditional statement from the user is not authorization. Only a direct imperative ("해", "적용해", "고쳐", "진행해", "go ahead") counts.
 - When unsure whether something was actually requested, state exactly what you intend to do and stop — don't act in that turn or a later one until the user replies with a clear go-ahead.
 - This does not apply to steps a skill or this document already mandates unconditionally — execute those without asking, since asking just offloads a decision that's already made. It applies only to actions you decided to take on your own initiative.
-- Applies everywhere a self-initiated action would happen: local files, skill files, memory files, git operations, anything not already covered by a more specific rule above (e.g. Rule 5's browser-testing gate, Rule 8's commit attribution).
+- Applies everywhere a self-initiated action would happen: local files, skill files, memory files, git operations, anything not already covered by a more specific rule above (e.g. Rule 8's commit attribution).
 
 ## 10. Verification & Change Principles
 
