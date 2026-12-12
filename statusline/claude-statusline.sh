@@ -10,6 +10,8 @@ cfg="${cfg:-$HOME/.claude.json}"
 
 email=$(jq -r '.oauthAccount.emailAddress // empty' "$cfg" 2>/dev/null)
 model=$(echo "$input" | jq -r '.model.display_name // "Claude"')
+effort=$(echo "$input" | jq -r '.effort.level // empty')
+[ -n "$effort" ] && model="$model($effort)"
 current=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 week=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 resets_at=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
